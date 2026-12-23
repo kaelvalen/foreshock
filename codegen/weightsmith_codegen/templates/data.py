@@ -187,6 +187,13 @@ def _parquet(cfg: dict) -> dict[str, torch.Tensor]:
     return _columns(pd.read_parquet(_uri_path(cfg["uri"])), cfg["fields"])
 
 
+def _safetensors(cfg: dict) -> dict[str, torch.Tensor]:
+    """One tensor per field, samples first: precomputed features (frozen layers run once, not every step)."""
+    from safetensors.torch import load_file
+
+    return load_file(str(_uri_path(cfg["uri"])))
+
+
 def _hf(cfg: dict) -> dict[str, torch.Tensor]:
     import datasets
 
@@ -310,6 +317,7 @@ SOURCES = {
     "tokens": _tokens,
     "csv": _csv,
     "parquet": _parquet,
+    "safetensors": _safetensors,
     "hf": _hf,
     "imagefolder": _imagefolder,
     "sft": _sft,
@@ -357,7 +365,7 @@ def _fit_inputs(fields: dict[str, torch.Tensor], inputs: dict) -> dict[str, torc
         if dtype in ("i64", "i32"):
             fields[f] = fields[f].long()
         elif dtype in ("f32", "f16", "bf16"):
-            fields[f] = fields[f].float()
+            fields[f] = fields[f].to({"f32": torch.float32, "f16": torch.float16, "bf16": torch.bfloat16}[dtype])
     return fields
 
 
@@ -378,7 +386,11 @@ def build(cfg: dict) -> tuple[Dataset, Dataset]:
     ds = TensorDict(fields)
     n_val = int(len(ds) * split.get("val", 0.1))
     if split.get("tail"):  # the file's last rows are validation, e.g. a held-out set appended by the exporter
-        return Subset(ds, range(len(ds) - n_val)), Subset(ds, range(len(ds) - n_val, len(ds)))
+        rows = range(len(ds) - n_val)
+        if split.get("order"):  # a JSON list of row numbers: training order, rows may come back in later passes
+            rows = json.loads(_uri_path(split["order"]).read_text())
+            assert rows and 0 <= min(rows) and max(rows) < len(ds) - n_val, "split.order names rows outside the training part"
+        return Subset(ds, rows), Subset(ds, range(len(ds) - n_val, len(ds)))
     perm = torch.randperm(len(ds), generator=torch.Generator().manual_seed(split.get("seed", 0))).tolist()
     # the permutation only picks the val samples; both sides keep the data's order, so shuffle: false trains in order
     return Subset(ds, sorted(perm[n_val:])), Subset(ds, sorted(perm[:n_val]))
@@ -394,10 +406,12 @@ def fingerprint(cfg: dict) -> str:
         paths = [CACHE / "mnist" / v for v in MNIST_FILES.values()]
         if not all(p.exists() for p in paths):
             _mnist({"limit": 1})
-    elif src in ("csv", "parquet", "text", "tokens") or (src in ("sft", "triplets", "preference") and data.get("uri")):
+    elif src in ("csv", "parquet", "safetensors", "text", "tokens") or (src in ("sft", "triplets", "preference") and data.get("uri")):
         paths = [_uri_path(data["uri"])]
     elif src == "imagefolder":
         paths = sorted(p for p in _uri_path(data["uri"]).rglob("*") if p.is_file())
+    if data.get("split", {}).get("order"):
+        paths.append(_uri_path(data["split"]["order"]))
     base = _uri_path(data["uri"]) if src == "imagefolder" else None
     for p in paths:
         # imagefolder labels are directory names, so the path relative to the root is part of the

@@ -242,3 +242,31 @@ def test_accuracy_reads_logits_from_a_port_of_a_multi_output_node(tmp_path):
     r = subprocess.run([sys.executable, "train.py"], cwd=out, env=env, capture_output=True, text=True, timeout=120)
     assert r.returncode == 0, r.stdout[-2000:] + r.stderr[-2000:]
     assert "val_accuracy" in r.stdout
+
+
+def test_safetensors_source_keeps_the_declared_dtype(tmp_path):
+    import importlib.util
+
+    from safetensors.torch import save_file
+
+    spec = importlib.util.spec_from_file_location("data_tpl", ROOT / "codegen" / "weightsmith_codegen" / "templates" / "data.py")
+    data = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(data)
+    path = tmp_path / "f.safetensors"
+    save_file({"h": torch.randn(10, 3, 4).bfloat16(), "y": torch.arange(10)}, str(path))
+    cfg = {"data": {"source": "safetensors", "uri": str(path), "inputs": {"h": {"shape": [3, 4], "dtype": "bf16"}}, "targets": ["y"], "split": {"val": 0.2, "tail": True}}}
+    train, val = data.build(cfg)
+    assert (len(train), len(val)) == (8, 2)
+    assert train[0]["h"].dtype == torch.bfloat16 and val[1]["y"] == 9
+    before = data.fingerprint(cfg)
+    order = tmp_path / "order.json"
+    order.write_text("[3, 1, 3]")
+    ordered = {"data": {**cfg["data"], "split": {**cfg["data"]["split"], "order": str(order)}}}
+    assert [int(r["y"]) for r in data.build(ordered)[0]] == [3, 1, 3]
+    first = data.fingerprint(ordered)
+    order.write_text("[8]")  # a validation row
+    assert data.fingerprint(ordered) != first
+    with pytest.raises(AssertionError):
+        data.build(ordered)
+    save_file({"h": torch.zeros(10, 3, 4).bfloat16(), "y": torch.arange(10)}, str(path))
+    assert data.fingerprint(cfg) != before
