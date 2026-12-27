@@ -92,6 +92,14 @@ opens Diagnose), pause/stop.
 - Double-clicking a Subgraph node enters it.
 - In the **Code** view, clicking a line selects its node.
 
+## Before a long run (goodnight)
+
+**Train → Before a long run → check** runs the job's real `train.py` under
+[goodnight](https://github.com/kaelvalen/goodnight) for at most five minutes and answers whether it is safe to leave
+alone: NaN and the node it began in, divergence at the peak learning rate and at twice that, failures at the end of an
+epoch, memory that grows. A finding that points at a line of `model.py` links to its node. The check never blocks Run,
+creates no run, and shares the GPU queue: it does not start while a run is live or queued, and runs started during it wait.
+
 ## Training diagnosis (trainscope)
 
 Every run is recorded by [trainscope](trainscope/README.md): per-layer gradient, weight and

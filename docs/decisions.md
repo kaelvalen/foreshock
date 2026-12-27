@@ -238,6 +238,13 @@ showing both side by side was confusing).
 - **Templates**: Gated DeltaNet layer, the Qwen3-Next group (3 DeltaNet + 1 gated attention with partial RoPE), an mHC layer, and the Recurrent-depth LM (2 prelude, a core looped 4–16 times with gradients through the last 8, 2 coda) and Hybrid DeltaNet LM models.
 - Shortcuts: `GatedDeltaNet` steps through tokens in Python (O(T) iterations; a chunked WY form or the fla kernels are the upgrade); `NGramMemory` has no tokenizer canonicalisation or host offloading. New defaults on Attention, CrossEntropy, MoE and Subgraph change those graphs' hashes once, as in the seventh round.
 
+## goodnight before a long run
+
+- goodnight is a dependency pinned to a commit of its repository, not a workspace member like trainscope: Weightsmith only runs its command and reads its JSON report. PyPI's 0.1.0 can name uninitialised memory as the origin of a NaN; go back to PyPI at its next release.
+- The check compiles the job into a temporary folder with trainscope and the node profiler off. trainscope writes through Arrow, which goodnight's file protection cannot redirect, so goodnight would call the whole check void.
+- `train.py` stops at a NaN loss, except under goodnight (`GOODNIGHT_PROBE`): the early exit read as "SystemExit: exit code 2" and hid the node where the NaN began.
+- "Code that never ran" is shown only for `model.py`. In `train.py` it lists the template's options this job does not use.
+
 ## Python nodes are always read
 
 `analyze(graph)` uses the process's shared sandbox when no bridge is passed. It used to invent the ports of Python nodes

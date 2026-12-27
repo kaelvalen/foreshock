@@ -1,9 +1,9 @@
 import { useEffect, useState } from "react";
 import { Select } from "./Select";
-import { api, type Budget, type DataPreview } from "../api/client";
+import { api, type Budget, type DataPreview, type NightCheck } from "../api/client";
 import { TYPES } from "../ir/registry";
 import { reshapeInput } from "../ir/smart";
-import { useAnalysis, useIssues, useStore } from "../state/store";
+import { nightKey, useAnalysis, useIssues, useStore } from "../state/store";
 import { DiffList } from "./DiffList";
 import { expandGrid, parseGrid, runSteps } from "./grid";
 import { Field, FixButtons, Row, Section, fmtCount } from "./Inspector";
@@ -393,6 +393,7 @@ function Readiness({ preview }: { preview: PreviewState }) {
   const dataOk = !!r && r.ok && !r.error;
   const ready = hasInput && hasLoss && !errors.length && daemon === "online" && (dataOk || !r);
   const fail = r?.error ?? r?.checks?.find((c) => !c.ok)?.message;
+  const night = useStore((s) => s.night[nightKey(s)]);
   return (
     <Section title="Ready to train?">
       <ul className="m-0 flex list-none flex-col gap-1 p-0">
@@ -413,6 +414,19 @@ function Readiness({ preview }: { preview: PreviewState }) {
           {preview.busy ? "checking the data…" : !r ? "data not checked yet" : dataOk ? "data fits the inputs" : fail}
         </Check>
         <Check ok={daemon === "online"}>{daemon === "online" ? "daemon online" : "daemon offline: weightsmith serve"}</Check>
+        <Check
+          ok={!!night && night !== "busy" && night.verdict === "ok"}
+          pending={!night || night === "busy" || night.verdict === "unchecked"}
+          action={
+            view !== "train" && (
+              <button className="link text-label" onClick={() => go("train")}>
+                Train
+              </button>
+            )
+          }
+        >
+          {night === "busy" ? "goodnight is checking…" : !night ? "not checked for a long run (optional)" : NIGHT[night.verdict]}
+        </Check>
       </ul>
       <div className="mt-3 flex items-center gap-2">
         <button className="primary" onClick={() => run()} disabled={!ready}>
@@ -589,6 +603,7 @@ export function TrainStage() {
       </div>
       <div className="min-h-0 max-w-[560px] overflow-y-auto">
         <Readiness preview={preview} />
+        <Goodnight preview={preview} />
         <SweepPreview text={sweep} preview={preview} />
         <LrFinder />
         <p className="m-0 px-4 text-small text-muted">Runs appear in the strip at the bottom while they train; Runs has the curves, Diagnose explains spikes.</p>
@@ -661,6 +676,93 @@ function BudgetPanel() {
     </Section>
   );
 }
+
+const NIGHT: Record<string, string> = {
+  ok: "safe to sleep",
+  warn: "sleep at your own risk",
+  fail: "don't go to bed yet",
+  unchecked: "goodnight could not check this job",
+};
+
+/** goodnight: a few minutes of the real training script under probes, before a run nobody will be watching. */
+function Goodnight({ preview }: { preview: PreviewState }) {
+  const daemon = useStore((s) => s.daemon);
+  const valid = !useIssues().some((i) => i.severity === "error");
+  const night = useStore((s) => s.night[nightKey(s)]);
+  const elsewhere = useStore((s) => Object.values(s.night).includes("busy")) && night !== "busy";
+  const check = useStore((s) => s.checkNight);
+  const train = useStore((s) => s.job().train);
+  const rows = preview.result?.split?.train;
+  const action =
+    night === "busy" || elsewhere ? (
+      <button className="link text-label" onClick={() => api.stopGoodnight()}>stop</button>
+    ) : (
+      <button className="link text-label" disabled={daemon !== "online" || !valid} onClick={() => check(rows != null ? runSteps(train, rows) : train.max_steps || undefined)}>
+        {night ? "check again" : "check"}
+      </button>
+    );
+  return (
+    <Section title="Before a long run" aside={action}>
+      <div data-testid="goodnight" className="text-small">
+        {night === "busy" ? (
+          <p className="m-0 text-muted">goodnight is running the real training script under probes, at most 5 minutes. Runs you start now wait for it.</p>
+        ) : elsewhere ? (
+          <p className="m-0 text-muted">goodnight is still checking the job as it was before your last change.</p>
+        ) : !night ? (
+          <p className="m-0 text-muted">Up to 5 minutes of the real training: does it diverge at the peak lr or twice that, go NaN, or fail at the end of an epoch?</p>
+        ) : (
+          <NightReport night={night} />
+        )}
+      </div>
+    </Section>
+  );
+}
+
+function NightReport({ night }: { night: NightCheck }) {
+  const select = useStore((s) => s.select);
+  const setScope = useStore((s) => s.setScope);
+  const go = useStore((s) => s.setView);
+  const show = (ref: string) => {
+    const at = ref.lastIndexOf("/");
+    go("model");
+    setScope(at < 0 ? "" : ref.slice(0, at));
+    select([ref.slice(at + 1)]);
+  };
+  const risks = night.findings.filter((f) => f.level !== "UNSEEN");
+  const unseen = night.findings.filter((f) => f.level === "UNSEEN");
+  return (
+    <>
+      <p className={`m-0 ${night.verdict === "fail" ? "text-error" : ""}`}>
+        {NIGHT[night.verdict]}
+        {night.verdict !== "fail" && night.eta_s && night.eta_s >= 60 ? <span className="text-muted">, the full run takes about {fmtDuration(night.eta_s)}</span> : null}
+      </p>
+      {night.error && <p className="m-0 mt-1 text-muted">{night.error}</p>}
+      {risks.map((f, i) => (
+        <div key={i} className="mt-2">
+          <span className={f.level === "FAIL" ? "text-error" : ""}>{f.title}</span>
+          {f.node && (
+            <button className="link num ml-2" onClick={() => show(f.node!)}>
+              {f.node}
+            </button>
+          )}
+          {f.evidence.map((e, k) => (
+            <div key={k} className="num text-muted">{e}</div>
+          ))}
+        </div>
+      ))}
+      {unseen.length > 0 && (
+        <details className="mt-2 text-muted">
+          <summary>{unseen.length} not checked</summary>
+          {unseen.map((f, i) => (
+            <p key={i} className="m-0 mt-1">{f.title}</p>
+          ))}
+        </details>
+      )}
+    </>
+  );
+}
+
+const fmtDuration = (s: number) => (s < 90 ? `${Math.round(s)} s` : s < 5400 ? `${Math.round(s / 60)} min` : `${(s / 3600).toFixed(1)} h`);
 
 const LR_FIND_STEPS = 200;
 

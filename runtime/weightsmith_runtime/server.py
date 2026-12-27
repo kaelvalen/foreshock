@@ -67,6 +67,14 @@ class RunBody(BaseModel):
     rerun: bool = False
 
 
+class CheckBody(BaseModel):
+    graph: dict[str, Any]
+    data: dict[str, Any] = {}
+    train: dict[str, Any] = {}
+    init: dict[str, Any] = {}
+    steps: int | None = None  # the full run's optimizer steps, for goodnight's time and disk forecast
+
+
 class SweepBody(RunBody):
     grid: dict[str, list[Any]]  # path -> values; see sweep.py
 
@@ -360,6 +368,22 @@ def create_app(root: Path | None = None, web_dist: Path | None = None, check_hos
             )
         except (RuntimeError, ValueError, KeyError, OSError) as e:
             raise HTTPException(409, str(e))
+
+    @app.post("/api/goodnight")
+    async def goodnight_check(body: CheckBody):
+        """Probe the job for a few minutes before the long run; answers when goodnight is done."""
+        a = analyze(body.graph)
+        if not a.ok or not a.losses:
+            raise HTTPException(422, {"message": "graph does not validate" if not a.ok else "graph has no active loss node", "analysis": a.to_json()})
+        try:
+            return await jm().check({"graph": body.graph, "data": body.data, "train": body.train, "init": body.init}, body.steps)
+        except (RuntimeError, ValueError, KeyError, OSError) as e:
+            raise HTTPException(409, str(e))
+
+    @app.delete("/api/goodnight")
+    async def stop_goodnight():
+        await jm().stop_check()
+        return {"ok": True}
 
     @app.post("/api/sweep")
     async def create_sweep(body: SweepBody):

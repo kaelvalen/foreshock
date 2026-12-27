@@ -685,7 +685,8 @@ def main(argv: list[str] | None = None) -> int:
                 if not torch.isfinite(loss) and lrf:  # the range test drives lr up until it blows up: that is its end
                     stop_reason = "lr_find"
                     break
-                if not torch.isfinite(loss):
+                # under goodnight the step goes on: it looks for where the NaN began, and an early exit would hide it
+                if not torch.isfinite(loss) and "GOODNIGHT_PROBE" not in os.environ:
                     emit("error", **{"class": "nan", "message": f"loss is {loss.item()} at step {step}", "step": step,
                                      "suggestions": ["lower lr", "enable grad_clip", "use precision f32 or bf16"]})
                     state = "failed"

@@ -118,6 +118,14 @@ export interface Budget {
   grad_checkpointing?: boolean;
 }
 
+/** goodnight's answer for a job: a few minutes of the real training script under probes. */
+export interface NightCheck {
+  verdict: "ok" | "warn" | "fail" | "unchecked" | "stopped";
+  error: string | null;
+  findings: { level: "FAIL" | "WARN" | "UNSEEN"; id: string; title: string; evidence: string[]; where: string | null; node: string | null }[];
+  eta_s: number | null;
+}
+
 export const api = {
   health: () => req<Health>("GET", "/api/health"),
   validate: (graph: Graph) => req<any>("POST", "/api/validate", { graph }),
@@ -139,6 +147,8 @@ export const api = {
   deleteRun: (id: string) => req<any>("DELETE", `/api/runs/${id}`),
   createRun: (body: { graph: Graph; data: any; train: any; init?: any; project?: string; variant?: string; name?: string; rerun?: boolean }) =>
     req<RunRecord>("POST", "/api/runs", body),
+  goodnight: (body: { graph: Graph; data: any; train: any; init?: any; steps?: number }) => req<NightCheck>("POST", "/api/goodnight", body),
+  stopGoodnight: () => req<any>("DELETE", "/api/goodnight"),
   sweep: (body: { graph: Graph; data: any; train: any; init?: any; project?: string; variant?: string; name?: string; grid: Record<string, any[]> }) =>
     req<RunRecord[]>("POST", "/api/sweep", body),
   events: (id: string, since = 0) => req<RunEvent[]>("GET", `/api/runs/${id}/events?since=${since}`),
