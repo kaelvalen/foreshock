@@ -322,6 +322,8 @@ def run(req):
             raise ValueError(f"forward returned {k} with shape {have}, infer_shape says {want} (probe {probe})")
     return res
 
+sys.stdout.write("ready\n")
+sys.stdout.flush()
 for line in sys.stdin:
     req = json.loads(line)
     try:
@@ -364,6 +366,11 @@ class SandboxBridge:
                 text=True,
                 bufsize=1,
             )
+            assert self._proc.stdout
+            # importing torch is not the user's code: the request timeout starts once the worker is up
+            if self._proc.stdout.readline() != "ready\n":
+                self._proc = None
+                raise ShapeError("the Python node sandbox could not start")
         return self._proc
 
     def _request(self, req: dict[str, Any]) -> dict[str, Any]:

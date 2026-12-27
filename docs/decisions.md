@@ -238,6 +238,13 @@ showing both side by side was confusing).
 - **Templates**: Gated DeltaNet layer, the Qwen3-Next group (3 DeltaNet + 1 gated attention with partial RoPE), an mHC layer, and the Recurrent-depth LM (2 prelude, a core looped 4–16 times with gradients through the last 8, 2 coda) and Hybrid DeltaNet LM models.
 - Shortcuts: `GatedDeltaNet` steps through tokens in Python (O(T) iterations; a chunked WY form or the fla kernels are the upgrade); `NGramMemory` has no tokenizer canonicalisation or host offloading. New defaults on Attention, CrossEntropy, MoE and Subgraph change those graphs' hashes once, as in the seventh round.
 
+## Python nodes are always read
+
+`analyze(graph)` uses the process's shared sandbox when no bridge is passed. It used to invent the ports of Python nodes
+instead, so every caller that forgot the bridge (the budget, merged and ONNX exports, the data checks, project cards)
+called a valid graph broken. The daemon uses the same shared sandbox. A Python node's time limit starts once its worker
+has imported torch; on a busy machine that import alone could use it up.
+
 ## Tests
 
 `scripts/check.sh`: Python (core, codegen snapshots, a real CPU forward of all 155 nodes, template counts, importer equivalence, the adapter loop, daemon end to end), the TS mirror's cross-test, typecheck, build and, when Chrome is available, the browser scenarios (`scripts/e2e.sh`, `web/e2e/`).

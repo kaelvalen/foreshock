@@ -13,7 +13,7 @@ from collections import defaultdict, deque
 from dataclasses import asdict, dataclass, field
 from typing import Any, Protocol
 
-from . import ir
+from . import ir, pynode
 from .registry import REGISTRY, NodeType, expand_defaults
 from .shapes import ShapeError, SymbolEnv, TensorType, fmt_shape
 
@@ -89,6 +89,9 @@ class PythonBridge(Protocol):
 
 
 def analyze(graph: ir.Graph, python: PythonBridge | None = None) -> Analysis:
+    """Every check on a graph. Python nodes are read through `python`, by default the process's shared sandbox:
+    their ports come from their code, so an analysis without a bridge would call a valid graph broken."""
+    python = python or pynode.default_bridge()
     schema_issues = ir.schema_errors(graph)
     if schema_issues:
         a = Analysis()
@@ -100,7 +103,7 @@ def analyze(graph: ir.Graph, python: PythonBridge | None = None) -> Analysis:
 # --------------------------------------------------------------- internals
 
 
-def _signature(node: ir.Node, subgraphs: dict[str, Any], python: PythonBridge | None) -> tuple[list[str], list[str], list[str]]:
+def _signature(node: ir.Node, subgraphs: dict[str, Any], python: PythonBridge) -> tuple[list[str], list[str], list[str]]:
     """(inputs, optional inputs, outputs) for a node."""
     t = REGISTRY[node["type"]]
     params = node.get("params", {})
@@ -111,7 +114,7 @@ def _signature(node: ir.Node, subgraphs: dict[str, Any], python: PythonBridge | 
         return ins, [], outs
     if t.name == "PythonModule":
         sig = params.get("signature")
-        if python is not None and params.get("code"):
+        if params.get("code"):
             sig = python.signature(params)
         sig = sig or {"inputs": ["in"], "outputs": ["out"]}
         return list(sig["inputs"]), list(sig.get("optional", [])), list(sig["outputs"])
@@ -228,7 +231,7 @@ def _analyze_body(
     nodes: list[ir.Node],
     edges: list[ir.Edge],
     subgraphs: dict[str, Any],
-    python: PythonBridge | None,
+    python: PythonBridge,
     top: bool,
     bound_inputs: dict[str, TensorType] | None = None,
     env: SymbolEnv | None = None,
@@ -269,7 +272,7 @@ def _analyze_body(
             sigs[nid] = ([], [], [])
             valid_params[nid] = False
         a.signatures[nid] = {"inputs": sigs[nid][0], "optional": sigs[nid][1], "outputs": sigs[nid][2]}
-        if t.name == "PythonModule" and python is not None and valid_params[nid]:
+        if t.name == "PythonModule" and valid_params[nid]:
             try:
                 sig = python.signature(n.get("params", {}))
                 py_counts[nid] = sig.get("params")
@@ -404,10 +407,7 @@ def _analyze_body(
             elif t.name == "Subgraph":
                 outs, sub_counts = _infer_subgraph(n, params, ins, subgraphs, python, a, stack)  # type: ignore[arg-type]
             elif t.name == "PythonModule":
-                if python is None:
-                    outs = {}
-                else:
-                    outs = python.infer(params, {k: v for k, v in ins.items() if v is not None})
+                outs = python.infer(params, {k: v for k, v in ins.items() if v is not None})
             else:
                 assert t.infer is not None
                 outs = t.infer(params, ins, env)

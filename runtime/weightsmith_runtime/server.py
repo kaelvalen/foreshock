@@ -187,7 +187,7 @@ class OriginGuard:
 
 def create_app(root: Path | None = None, web_dist: Path | None = None, check_host: bool = False) -> FastAPI:
     store = Store(root)
-    bridge = pynode.SandboxBridge()
+    bridge = pynode.default_bridge()
     jobs: JobManager | None = None
 
     @contextlib.asynccontextmanager
