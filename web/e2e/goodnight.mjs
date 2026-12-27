@@ -17,6 +17,9 @@ await api("/api/projects/e2e-night", { method: "PUT", headers: { "content-type":
   job: { data: { source: "synthetic", kind: "classification", n: 512, dim: 8, classes: 3 },
          train: { epochs: 20, batch_size: 32, device: "cpu", precision: "f32", grad_clip: null, optimizer: { name: "sgd", lr: 1e30 }, scheduler: { name: "constant" } } } }) });
 
+// a check is refused while a run is live or queued: let the runs of the scenario before this one end
+for (let i = 0; i < 240 && (await api("/api/runs")).some((r) => ["queued", "preparing", "running"].includes(r.status)); i++) await new Promise((r) => setTimeout(r, 500));
+
 const { browser, page, errors } = await open("/?project=e2e-night");
 await stage(page, "Train");
 const panel = page.getByTestId("goodnight");
