@@ -13,7 +13,7 @@ const num = (v: string) => (v.trim() === "" ? undefined : Number.isNaN(Number(v)
 /** Share of trainable parameters; LoRA-sized fractions keep two decimals instead of rounding to 0.0%. */
 export const fmtPct = (pct: number) => (pct === 0 || pct >= 0.1 ? `${pct.toFixed(1)}%` : pct >= 0.01 ? `${pct.toFixed(2)}%` : "<0.01%");
 
-function TrainField({ k, label, path }: { k: string; label?: string; path?: string }) {
+function TrainField({ k, label, path, placeholder }: { k: string; label?: string; path?: string; placeholder?: string }) {
   const train = useStore((s) => s.job().train);
   const setJob = useStore((s) => s.setJob);
   const keys = (path ? `${path}.${k}` : k).split(".");
@@ -30,7 +30,7 @@ function TrainField({ k, label, path }: { k: string; label?: string; path?: stri
   };
   return (
     <Row label={label ?? k}>
-      <Field mono value={v === undefined || v === null ? "" : String(v)} placeholder="default" onCommit={commit} />
+      <Field mono value={v === undefined || v === null ? "" : String(v)} placeholder={placeholder ?? "default"} onCommit={commit} />
     </Row>
   );
 }
@@ -910,7 +910,8 @@ function TrainingPanel({ sweep, setSweep }: { sweep: string; setSweep: (t: strin
         <TrainField k="seed" />
         <TrainField k="log_every" label="log every" />
         <TrainField k="eval_every" label="eval every" />
-        <TrainField k="every_steps" path="checkpoint" label="checkpoint" />
+        <TrainField k="every_steps" path="checkpoint" label="ckpt steps" />
+        <TrainField k="every_minutes" path="checkpoint" label="ckpt minutes" placeholder="15, unless steps are set" />
         <TrainBool k="grad_checkpointing" />
         <TrainBool k="compile" />
         <TrainSelect k="weights_dtype" label="frozen dtype" options={["bf16", "f16"]} />

@@ -123,7 +123,9 @@ class JobManager:
         if existing and not rerun:
             if existing["status"] in LIVE or existing["status"] in ("completed", "rejected"):
                 return {**existing, "existing": True}
-            if existing["status"] in ("stopped", "interrupted") and self.store.latest_checkpoint(rid):
+            # a killed or out-of-memory process says nothing against its checkpoints; other failures would repeat
+            died = existing["status"] == "failed" and (existing.get("error") or {}).get("class") in ("crash", "oom")
+            if (died or existing["status"] in ("stopped", "interrupted")) and self.store.latest_checkpoint(rid):
                 await self.control(rid, "resume")
                 return {**self.store.get_run(rid), "existing": True}  # type: ignore[dict-item]
         if existing:

@@ -252,6 +252,13 @@ instead, so every caller that forgot the bridge (the budget, merged and ONNX exp
 called a valid graph broken. The daemon uses the same shared sandbox. A Python node's time limit starts once its worker
 has imported torch; on a busy machine that import alone could use it up.
 
+## Checkpoints by the clock
+
+- A run saves a checkpoint every 15 minutes unless `train.checkpoint.every_steps` is set; `every_minutes` changes the interval and `0` turns it off. The default lives in `train.py`, not in the job's defaults, so existing run identities stay the same.
+- A checkpoint holds the EMA weights too: a resumed run ends with the same weights as one that never stopped.
+- A periodic save that fails (a full disk) is logged and training goes on; the older checkpoints stay.
+- Running a job again whose process was killed or ran out of memory resumes it from its last checkpoint. It used to delete the run.
+
 ## Tests
 
 `scripts/check.sh`: Python (core, codegen snapshots, a real CPU forward of all 155 nodes, template counts, importer equivalence, the adapter loop, daemon end to end), the TS mirror's cross-test, typecheck, build and, when Chrome is available, the browser scenarios (`scripts/e2e.sh`, `web/e2e/`).
