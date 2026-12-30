@@ -404,7 +404,7 @@ def create_app(root: Path | None = None, web_dist: Path | None = None, check_hos
         out = []
         for name, job in jobs:
             try:
-                out.append(await jm().submit(job, body.project, body.variant, f"{body.name or 'sweep'} · {name}", rerun=body.rerun))
+                out.append(await jm().submit(job, body.project, body.variant, f"{body.name or 'sweep'}: {name}", rerun=body.rerun))
             except (RuntimeError, ValueError, KeyError, OSError) as e:
                 raise HTTPException(409, f"{name}: {e}")
         return out

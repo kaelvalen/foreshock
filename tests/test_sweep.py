@@ -6,7 +6,7 @@ from weightsmith.runtime.sweep import MAX_RUNS, expand
 
 def test_grid_expands_to_every_combination_with_names():
     out = expand(tiny_classifier(), {"train.optimizer.lr": [1e-3, 1e-4], "node.fc1.out": [16, 32]})
-    assert [n for n, _ in out] == ["lr=0.001 · out=16", "lr=0.001 · out=32", "lr=0.0001 · out=16", "lr=0.0001 · out=32"]
+    assert [n for n, _ in out] == ["lr=0.001, out=16", "lr=0.001, out=32", "lr=0.0001, out=16", "lr=0.0001, out=32"]
     _, last = out[-1]
     assert last["train"]["optimizer"]["lr"] == 1e-4
     assert next(n for n in last["graph"]["nodes"] if n["id"] == "fc1")["params"]["out"] == 32

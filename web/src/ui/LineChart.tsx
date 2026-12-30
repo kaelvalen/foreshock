@@ -54,7 +54,7 @@ export function LineChart({
   const overlays = useRef<Overlays>({});
   // when yMax clamps the axis, mark where the first series leaves the plot instead of flattening the history
   const offScale = useMemo(() => (yMax != null && series.length ? offScaleMarker(data[0], data[1], yMax) : null), [data, yMax, series.length]);
-  overlays.current = { markers, bands, yMax, offScale };
+  overlays.current = { markers, bands, yMax, offScale, series };
 
   useEffect(() => {
     const el = wrap.current;

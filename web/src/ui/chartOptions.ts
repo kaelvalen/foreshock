@@ -8,6 +8,8 @@ export interface Series {
   id: string;
   label: string;
   points: [number, number][];
+  /** [x, low, high]: a shaded area around the line */
+  range?: [number, number, number][];
   focus?: boolean;
 }
 
@@ -28,6 +30,8 @@ export interface Overlays {
   bands?: Band[];
   yMax?: number | null;
   offScale?: { at: number; text: string } | null;
+  /** the current series: ranges change with the data, without rebuilding the chart */
+  series?: Series[];
 }
 
 export const DASHES: number[][] = [[], [6, 3], [2, 3], [8, 3, 2, 3], [1, 2]];
@@ -116,6 +120,34 @@ function drawBands(u: uPlot, bands: Band[]) {
   ctx.restore();
 }
 
+function drawRanges(u: uPlot, series: Series[]) {
+  const { ctx, bbox } = u;
+  ctx.save();
+  ctx.beginPath();
+  ctx.rect(bbox.left, bbox.top, bbox.width, bbox.height);
+  ctx.clip();
+  ctx.globalAlpha = 0.14;
+  for (const s of series) {
+    if (!s.range?.length) continue;
+    ctx.fillStyle = resolveColor(s.focus ? "var(--accent)" : "var(--ink)");
+    ctx.beginPath();
+    for (const [x, , hi] of s.range) ctx.lineTo(u.valToPos(x, "x", true), u.valToPos(hi, "y", true));
+    for (const [x, lo] of [...s.range].reverse()) ctx.lineTo(u.valToPos(x, "x", true), u.valToPos(lo, "y", true));
+    ctx.fill();
+  }
+  ctx.restore();
+}
+
+/** The y extent with every shaded range inside it. */
+export function withRanges(min: number, max: number, series: Series[]): [number, number] {
+  for (const s of series)
+    for (const [, lo, hi] of s.range ?? []) {
+      min = Math.min(min, lo);
+      max = Math.max(max, hi);
+    }
+  return [min, max];
+}
+
 function drawOverlays(u: uPlot, o: Overlays, series: Series[]) {
   const { ctx, bbox } = u;
   const r = dpr();
@@ -185,6 +217,7 @@ export function buildLineOptions(props: LineOptionsProps, { width }: { width: nu
               const yMax = overlays().yMax ?? null;
               if (min == null || max == null) return [0, yMax ?? 1];
               if (yMax != null && min < yMax) return [min, yMax]; // zoomed into a diverged tail: show the data
+              [min, max] = withRanges(min, max, overlays().series ?? []);
               const span = max - min || Math.abs(max) || 1;
               return [min - span * 0.05, max + span * 0.05];
             },
@@ -206,7 +239,12 @@ export function buildLineOptions(props: LineOptionsProps, { width }: { width: nu
       })),
     ],
     hooks: {
-      drawClear: [(u) => drawBands(u, overlays().bands ?? [])],
+      drawClear: [
+        (u) => {
+          drawBands(u, overlays().bands ?? []);
+          drawRanges(u, overlays().series ?? []);
+        },
+      ],
       draw: [(u) => drawOverlays(u, overlays(), props.series)],
     },
   };

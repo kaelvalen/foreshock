@@ -1,6 +1,6 @@
 import { lazy, Suspense, useEffect, useMemo, useState } from "react";
 import { keepTyping, shortcut } from "./keys";
-import { RunEvent, RunRecord, api, daemonBase } from "../api/client";
+import { RunRecord, api, daemonBase } from "../api/client";
 import { Diagnose } from "../scope/Diagnose";
 import { layersByNode, nodeDrift, spikeSourceNode } from "../scope/nodeHeat";
 import { nodeFor } from "../scope/nodeMap";
@@ -8,23 +8,15 @@ import { groupSpikes, spikeBands } from "../scope/spikeCluster";
 import { scopeMulti } from "../scope/api";
 import { runHealth } from "../scope/health";
 import type { RunSummary } from "../scope/types";
-import { WhyPanel } from "../scope/WhyPanel";
 import type { LayerMatrix } from "../scope/types";
 import { RunsTab, useStore } from "../state/store";
 import { NodeScope } from "../scope/NodeScope";
-import { DiffList } from "./DiffList";
+import { Compare } from "./Compare";
 import { Field, fmtCount } from "./Inspector";
-import { LineChart, Series } from "./LineChart";
+import { LineChart } from "./LineChart";
+import { LIVE, f4, series, short } from "./runs";
 
 const CodeEditor = lazy(() => import("./CodeEditor"));
-
-const LIVE = ["queued", "preparing", "running", "paused"];
-const short = (id: string) => id.slice(0, 8);
-const f4 = (v: unknown) => (typeof v === "number" && Number.isFinite(v) ? (Math.abs(v) >= 1000 ? v.toFixed(0) : v.toPrecision(4)) : "—");
-
-function series(evs: RunEvent[] | undefined, type: string, key: string): [number, number][] {
-  return (evs ?? []).filter((e) => e.type === type && typeof e[key] === "number").map((e) => [e.step, e[key]]);
-}
 
 export function Status({ s }: { s: string }) {
   const live = s === "running" || s === "preparing";
@@ -462,75 +454,6 @@ function Runs() {
   );
 }
 
-function Compare() {
-  const compare = useStore((s) => s.compare);
-  const runs = useStore((s) => s.runs);
-  const events = useStore((s) => s.events);
-  const [details, setDetails] = useState<Record<string, RunRecord>>({});
-  const [diffs, setDiffs] = useState<Record<string, any>>({});
-  useEffect(() => {
-    compare.forEach((id) => {
-      if (!details[id]) api.run(id).then((r) => setDetails((d) => ({ ...d, [id]: r })));
-    });
-  }, [compare.join()]);
-  const base = compare[0];
-  useEffect(() => {
-    const b = details[base]?.job?.graph;
-    if (!b) return;
-    compare.slice(1).forEach((id) => {
-      const g = details[id]?.job?.graph;
-      const key = `${base}:${id}`;
-      if (g && !diffs[key]) api.diff(b, g).then((d) => setDiffs((x) => ({ ...x, [key]: d })));
-    });
-  }, [details, compare.join()]);
-  const list = compare.map((id) => runs.find((r) => r.id === id)).filter(Boolean) as RunRecord[];
-  const mk = (type: string, key: string): Series[] =>
-    list.map((r, i) => ({ id: r.id, label: r.variant ? `${short(r.id)} ${r.variant}` : short(r.id), points: series(events[r.id], type, key), focus: i === 0 }));
-  const memo = useMemo(() => ({ loss: mk("metric", "loss"), val: mk("eval", "val_loss"), acc: mk("eval", "val_accuracy") }), [events, compare.join(), runs]);
-  if (!list.length) return <p className="m-0 p-4 text-small text-muted">Tick runs in the Runs tab to compare them. The first one is the baseline.</p>;
-  return (
-    <div className="grid h-full min-h-0 grid-cols-[1fr_1fr_360px] gap-6 overflow-y-auto px-4 py-2">
-      <LineChart title="train loss" series={memo.loss} height={240} />
-      <LineChart title={memo.acc.some((s) => s.points.length) ? "val accuracy" : "val loss"} series={memo.acc.some((s) => s.points.length) ? memo.acc : memo.val} height={240} />
-      <div className="min-w-0">
-        <table className="num w-full border-collapse text-small">
-          <thead className="text-label text-muted">
-            <tr className="text-left">
-              <th className="font-normal">run</th>
-              <th className="text-right font-normal">params</th>
-              <th className="text-right font-normal">trainable</th>
-              <th className="text-right font-normal">samples/s</th>
-              <th className="text-right font-normal">best val</th>
-            </tr>
-          </thead>
-          <tbody>
-            {list.map((r, i) => (
-              <tr key={r.id} className="border-t border-line">
-                <td style={{ color: i === 0 ? "var(--accent)" : undefined }}>{short(r.id)}</td>
-                <td className="text-right">{fmtCount(r.summary?.params ?? 0)}</td>
-                <td className="text-right">{fmtCount(r.summary?.trainable ?? 0)}</td>
-                <td className="text-right">{f4(r.summary?.last?.throughput)}</td>
-                <td className="text-right">{f4(r.summary?.best_val_loss)}</td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-        <div className="mt-3">
-          <WhyPanel base={`${daemonBase()}/api/scope`} runs={list.map((r) => r.id)} />
-        </div>
-        {list.slice(1).map((r) => (
-          <div key={r.id} className="mt-3">
-            <div className="text-label text-muted">
-              {short(r.id)} vs {short(base)}
-            </div>
-            {diffs[`${base}:${r.id}`] ? <DiffList diff={diffs[`${base}:${r.id}`]} /> : <span className="text-label text-muted">…</span>}
-          </div>
-        ))}
-      </div>
-    </div>
-  );
-}
-
 export function CodeView() {
   const graph = useStore((s) => s.graph());
   const select = useStore((s) => s.select);
@@ -655,7 +578,7 @@ export function RunsStage() {
   const tabs: [RunsTab, string][] = [
     ["metrics", "Metrics"],
     ["log", "Log"],
-    ["compare", compare.length ? `Compare · ${compare.length}` : "Compare"],
+    ["compare", "Compare"],
   ];
   return (
     <div className="flex h-full min-h-0 flex-col">
@@ -673,8 +596,8 @@ export function RunsStage() {
               style={{ color: tab === t ? "var(--ink)" : undefined, fontWeight: tab === t ? 500 : 400, boxShadow: tab === t ? "inset 0 -1px 0 var(--ink)" : undefined }}
               onClick={() => setTab(t)}
             >
-              {label.startsWith("Compare") ? <span>Compare</span> : label}
-              {label.startsWith("Compare ·") && <span className="num text-muted">{label.slice(7)}</span>}
+              {label}
+              {t === "compare" && compare.length > 0 && <span className="num text-muted"> {compare.length}</span>}
             </button>
           ))}
         </div>

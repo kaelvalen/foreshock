@@ -45,5 +45,18 @@ for (let i = 0; i < 20 && !(await page.locator("[role=tab][aria-selected=true]",
 check(await page.locator("[role=tab][aria-selected=true]", { hasText: "Compare" }).count() === 1, "a sweep opens Compare");
 for (let i = 0; i < 20 && (await page.locator("table tbody tr").count()) < 2; i++) await page.waitForTimeout(300);
 check((await api("/api/runs?project=e2e-tiny")).filter((r) => r.name?.includes("lr=")).length === 2, "the sweep queued one run per value");
+// the same sweep over three seeds: Compare folds the seeds of a setup into one line and one row
+await stage(page, "Train");
+await page.locator("textarea[aria-label='sweep grid']").fill("train.optimizer.lr: 0.02, 0.00001");
+await page.locator("label", { hasText: "seeds per setup" }).locator("input").fill("3");
+await page.locator("button", { hasText: "Run 6 and compare" }).click();
+const rows = page.locator("[data-testid=setups] tbody tr");
+for (let i = 0; i < 120 && !(await rows.nth(1).getByText(/worse|better|no clear/).count()); i++) await page.waitForTimeout(500);
+for (let i = 0; i < 60 && (await rows.getByText(/ of 3/).count()); i++) await page.waitForTimeout(500);
+check(await rows.count() === 2, "six runs make two setups");
+check(await rows.nth(1).getByText("worse").count() === 1, "a learning rate that cannot learn is called worse");
+for (let i = 0; i < 20 && !Number(await page.locator("figure[data-points]").first().getAttribute("data-points")); i++) await page.waitForTimeout(300);
+check(Number(await page.locator("figure[data-points]").first().getAttribute("data-points")) > 0, "the mean curves are drawn");
+if (process.env.WS_SHOT) await page.screenshot({ path: process.env.WS_SHOT });
 check(errors.length === 0, `no page errors (${errors.join(" | ")})`);
 await browser.close();

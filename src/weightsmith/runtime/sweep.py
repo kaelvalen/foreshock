@@ -4,6 +4,7 @@ A grid maps a path to the values it takes:
     train.optimizer.lr: [1e-3, 3e-4]     any key under train or data, dotted
     node.blocks.repeat: [2, 4, 6]        a node's parameter (top-level or inside a subgraph)
     node.fc1.out,node.fc2.in: [64, 128]  linked: every path takes the same value (a width that must agree)
+    train.seed: [0, 1, 2]                the same setup measured three times
 """
 
 from __future__ import annotations
@@ -55,5 +56,5 @@ def expand(job: dict, grid: dict[str, list]) -> list[tuple[str, dict]]:
         for key, v in zip(grid, values):
             for path in key.split(","):
                 _set(j, path.strip(), v)
-        out.append((" · ".join(f"{k.split(',')[0].rsplit('.', 1)[-1]}={v}" for k, v in zip(grid, values)), j))
+        out.append((", ".join(f"{k.split(',')[0].rsplit('.', 1)[-1]}={v}" for k, v in zip(grid, values)), j))
     return out

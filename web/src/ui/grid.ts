@@ -13,6 +13,11 @@ export function parseGrid(text: string): Record<string, any[]> {
   return grid;
 }
 
+/** The grid with every setup repeated over `n` seeds, counting up from the project's own. */
+export function withSeeds(grid: Record<string, any[]>, n: number, first = 0): Record<string, any[]> {
+  return n > 1 && !("train.seed" in grid) ? { ...grid, "train.seed": Array.from({ length: n }, (_, i) => first + i) } : grid;
+}
+
 /** Every combination of the grid, in the daemon's order, with its run name (runtime/sweep.py `expand`). */
 export function expandGrid(grid: Record<string, any[]>): { name: string; set: [string, any][] }[] {
   const keys = Object.keys(grid);
@@ -20,7 +25,7 @@ export function expandGrid(grid: Record<string, any[]>): { name: string; set: [s
   let combos: any[][] = [[]];
   for (const k of keys) combos = combos.flatMap((c) => grid[k].map((v) => [...c, v]));
   return combos.map((vals) => ({
-    name: keys.map((k, i) => `${k.split(",")[0].split(".").pop()}=${vals[i]}`).join(" · "),
+    name: keys.map((k, i) => `${k.split(",")[0].split(".").pop()}=${vals[i]}`).join(", "),
     // linked keys "a,b" set every path to the same value
     set: keys.flatMap((k, i) => k.split(",").map((p) => [p.trim(), vals[i]] as [string, any])),
   }));

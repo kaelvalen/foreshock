@@ -381,7 +381,7 @@ def test_sweep_queues_one_run_per_combination(client):
     assert r.status_code == 200, r.text
     recs = r.json()
     assert len(recs) == 4 and len({x["id"] for x in recs}) == 4
-    assert {x["name"] for x in recs} == {f"sweep · lr={lr} · out={o}" for lr in (0.01, 0.001) for o in (8, 16)}
+    assert {x["name"] for x in recs} == {f"sweep: lr={lr}, out={o}" for lr in (0.01, 0.001) for o in (8, 16)}
     for x in recs:
         assert wait(client, x["id"])["status"] == "completed"
     bad = client.post("/api/sweep", json={**job, "grid": {"node.fc1.out": [16, 5]}, "project": "test"})  # 5 breaks fc2's input

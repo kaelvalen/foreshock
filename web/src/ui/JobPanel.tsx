@@ -5,7 +5,7 @@ import { TYPES } from "../ir/registry";
 import { reshapeInput } from "../ir/smart";
 import { nightKey, useAnalysis, useIssues, useStore } from "../state/store";
 import { DiffList } from "./DiffList";
-import { expandGrid, parseGrid, runSteps } from "./grid";
+import { expandGrid, parseGrid, runSteps, withSeeds } from "./grid";
 import { Field, FixButtons, Row, Section, fmtCount } from "./Inspector";
 
 const num = (v: string) => (v.trim() === "" ? undefined : Number.isNaN(Number(v)) ? v : Number(v));
@@ -596,15 +596,18 @@ export function DataStage() {
 export function TrainStage() {
   const [preview] = usePreview();
   const [sweep, setSweep] = useState("");
+  const [seeds, setSeeds] = useState(1);
+  const seed = useStore((s) => Number(s.job().train?.seed ?? 0));
+  const grid = withSeeds(parseGrid(sweep), seeds, seed);
   return (
     <div className="grid h-full min-h-0 grid-cols-[minmax(320px,480px)_minmax(0,1fr)]">
       <div className="min-h-0 overflow-y-auto border-r border-line">
-        <TrainingPanel sweep={sweep} setSweep={setSweep} />
+        <TrainingPanel sweep={<SweepPanel text={sweep} setText={setSweep} seeds={seeds} setSeeds={setSeeds} grid={grid} />} />
       </div>
       <div className="min-h-0 max-w-[560px] overflow-y-auto">
         <Readiness preview={preview} />
         <Goodnight preview={preview} />
-        <SweepPreview text={sweep} preview={preview} />
+        <SweepPreview grid={grid} preview={preview} />
         <LrFinder />
         <p className="m-0 px-4 text-small text-muted">Runs appear in the strip at the bottom while they train; Runs has the curves, Diagnose explains spikes.</p>
       </div>
@@ -803,10 +806,10 @@ function LrFinder() {
 }
 
 /** What a filled Sweep box will queue: the combinations, each run's steps and the total compute at the current per-step budget. */
-function SweepPreview({ text, preview }: { text: string; preview: PreviewState }) {
+function SweepPreview({ grid, preview }: { grid: Record<string, any[]>; preview: PreviewState }) {
   const train = useStore((s) => s.job().train);
   const [b] = useBudget();
-  const runs = expandGrid(parseGrid(text));
+  const runs = expandGrid(grid);
   if (!runs.length) return null;
   const rows = preview.result?.split?.train;
   const steps = rows != null ? runs.map((r) => runSteps(train, rows, r.set)) : null;
@@ -840,11 +843,11 @@ function SweepPreview({ text, preview }: { text: string; preview: PreviewState }
   );
 }
 
-/** One run per combination of a small grid; the runs open side by side in Compare. */
-function SweepPanel({ text, setText }: { text: string; setText: (t: string) => void }) {
+/** One run per combination of a small grid and per seed; the runs open side by side in Compare. */
+function SweepPanel(props: { text: string; setText: (t: string) => void; seeds: number; setSeeds: (n: number) => void; grid: Record<string, any[]> }) {
+  const { text, setText, seeds, setSeeds, grid } = props;
   const [busy, setBusy] = useState(false);
   const notify = useStore((s) => s.notify);
-  const grid = parseGrid(text);
   const n = Object.keys(grid).length ? Object.values(grid).reduce((a, v) => a * v.length, 1) : 0;
   const go = async () => {
     const st = useStore.getState();
@@ -852,7 +855,7 @@ function SweepPanel({ text, setText }: { text: string; setText: (t: string) => v
     setBusy(true);
     try {
       const recs = await api.sweep({ graph: st.graph(), data: job.data, train: job.train, init: job.init ?? {}, project: st.project.slug,
-        variant: st.project.active, name: `${st.project.name} · ${st.project.active}`, grid });
+        variant: st.project.active, name: `${st.project.name}/${st.project.active}`, grid });
       await st.refreshRuns();
       useStore.setState({ compare: recs.map((r) => r.id), activeRun: recs[0]?.id ?? null });
       st.setRunsTab("compare");
@@ -873,6 +876,19 @@ function SweepPanel({ text, setText }: { text: string; setText: (t: string) => v
         onChange={(e) => setText(e.target.value)}
         aria-label="sweep grid"
       />
+      <label className="mt-1 flex items-center gap-2 text-small">
+        seeds per setup
+        <input
+          type="number"
+          min={1}
+          max={32}
+          value={seeds}
+          disabled={"train.seed" in parseGrid(text)}
+          onChange={(e) => setSeeds(Math.max(1, Math.floor(Number(e.target.value) || 1)))}
+          className="num !w-14"
+        />
+        <span className="text-muted">{seeds > 1 ? "Compare shows mean and spread" : "3 or more tell a real gain from luck"}</span>
+      </label>
       <button className="mt-1" disabled={!n || busy || n > 32} onClick={go}>
         {n > 32 ? "at most 32 runs" : busy ? "queuing…" : `Run ${n || ""} and compare`}
       </button>
@@ -880,11 +896,11 @@ function SweepPanel({ text, setText }: { text: string; setText: (t: string) => v
   );
 }
 
-function TrainingPanel({ sweep, setSweep }: { sweep: string; setSweep: (t: string) => void }) {
+function TrainingPanel({ sweep }: { sweep: React.ReactNode }) {
   return (
     <>
       <BudgetPanel />
-      <SweepPanel text={sweep} setText={setSweep} />
+      {sweep}
       <Section title="Schedule">
         <TrainField k="epochs" />
         <TrainField k="max_steps" />
