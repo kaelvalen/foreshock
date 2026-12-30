@@ -14,12 +14,31 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  # tag pushes bypass branch CI, so the release gate runs the checks itself
+  # a tag can point at a commit CI never saw; one that passed on main is not tested again
+  gate:
+    runs-on: ubuntu-latest
+    permissions:
+      actions: read
+    outputs:
+      passed: ${{ steps.ci.outputs.passed }}
+    steps:
+      - id: ci
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          RUNS=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/ci.yml/runs?head_sha=$GITHUB_SHA&branch=main&event=push&status=success" --jq .total_count)
+          echo "$RUNS successful CI runs on main for $GITHUB_SHA"
+          echo "passed=$([ "$RUNS" -gt 0 ] && echo true || echo false)" >> "$GITHUB_OUTPUT"
+
   test:
+    needs: gate
+    if: needs.gate.outputs.passed != 'true'
     uses: ./.github/workflows/ci.yml
 
   publish:
-    needs: test
+    needs: [gate, test]
+    # without a status function a skipped test job would skip this one too
+    if: ${{ !cancelled() && needs.gate.result == 'success' && (needs.gate.outputs.passed == 'true' || needs.test.result == 'success') }}
     runs-on: ubuntu-latest
     environment: pypi
     permissions:

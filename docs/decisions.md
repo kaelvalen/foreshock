@@ -268,7 +268,8 @@ showing both side by side was confusing).
 
 - The project was called Weightsmith until 0.1.0. That name on PyPI belongs to a tool for transforming network weights, close enough to be mistaken for this one. A foreshock is the small tremor before the main earthquake: here, the layer that goes wrong before the loss does.
 - A workspace in `~/.weightsmith` is used where it is, unless `~/.foreshock` exists. Nothing is moved, so 0.1.0 can still open it. The environment variables changed from `WEIGHTSMITH_*` to `FORESHOCK_*`.
-- The wheels are attached to each GitHub release, and `foreshock remote` installs from there, so neither depends on PyPI.
+- The package is on PyPI (`uv tool install foreshock`). The wheels are also attached to each GitHub release, and `foreshock remote` installs from there, so the other machine gets the same version as this one.
+- A `v*` tag publishes to PyPI. The tests run first only if the tagged commit has not already passed CI on main.
 - `scripts/build_wheel.sh` builds the canvas into the wheel and fails if it is missing. A clone keeps serving `web/dist`.
 
 ## goodnight before a long run

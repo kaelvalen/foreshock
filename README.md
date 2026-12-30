@@ -26,8 +26,7 @@ and Foreshock named the broken node in 145 of them (95%). Recording costs 4% of 
 You need [uv](https://docs.astral.sh/uv/). Training uses an NVIDIA GPU when there is one and the CPU otherwise.
 
 ```bash
-uv tool install --with https://github.com/kaelvalen/foreshock/releases/download/v0.1.1/trainscope-1.11.0-py3-none-any.whl \
-  https://github.com/kaelvalen/foreshock/releases/download/v0.1.1/foreshock-0.1.1-py3-none-any.whl
+uv tool install foreshock
 foreshock serve
 ```
 
