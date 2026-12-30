@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "name": "Transformer \u00b7 associative memory (Python node)",
+  "name": "Transformer with associative memory (Python node)",
   "nodes": [
     {
       "id": "tokens",

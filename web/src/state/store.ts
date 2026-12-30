@@ -330,7 +330,7 @@ export const useStore = create<State>((set, get) => {
     newFromTemplate: async (id) => {
       const t = (templates as any[]).find((x) => x.id === id);
       if (!t?.graph) return;
-      await get().newProject(t.name, structuredClone(t.graph), undefined, `${t.doc}${t.source ? ` Source: ${t.source}.` : ""}`);
+      await get().newProject(t.name, structuredClone(t.graph), { data: structuredClone(t.data ?? {}), train: {} }, `${t.doc}${t.source ? ` Source: ${t.source}.` : ""}`);
     },
 
     deleteProject: async (slug) => {

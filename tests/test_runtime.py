@@ -311,7 +311,9 @@ def test_other_sites_cannot_drive_the_daemon(tmp_path, monkeypatch):
         assert c.get("/api/projects", headers=evil).status_code == 403
         assert c.options("/api/runs", headers={**evil, "access-control-request-method": "POST"}).status_code == 403
         assert c.get("/api/health", headers={"origin": "null"}).status_code == 403
-        for ok in ("http://localhost:5173", "http://127.0.0.1:7860", "http://testserver", "https://lab.example"):
+        # another port of this machine may be a page from a machine behind `weightsmith remote`
+        assert c.post("/api/runs", json={}, headers={"origin": "http://127.0.0.1:7870"}).status_code == 403
+        for ok in ("http://testserver", "https://lab.example"):
             assert c.get("/api/health", headers={"origin": ok}).status_code == 200, ok
         assert c.get("/api/health").status_code == 200  # CLI and scripts send no Origin
         with pytest.raises(Exception):
@@ -322,6 +324,30 @@ def test_other_sites_cannot_drive_the_daemon(tmp_path, monkeypatch):
         assert _host_ok(host) is ok, host
     with TestClient(create_app(tmp_path / "ws2", web_dist=tmp_path / "nodist", check_host=True), base_url="http://evil.example") as c:
         assert c.get("/api/health").status_code == 403
+
+
+def test_a_second_process_leaves_the_first_ones_runs_alone(tmp_path):
+    import asyncio
+
+    from weightsmith.core import pynode
+    from weightsmith.runtime.jobs import JobManager
+    from weightsmith.runtime.store import Store
+
+    first, second = Store(tmp_path), Store(tmp_path)
+    assert first.claim() and first.claim() and not second.claim()
+    marked = []
+    second.mark_interrupted = lambda: marked.append(1)
+
+    async def start_and_stop():
+        jm = JobManager(second, pynode.default_bridge())
+        jm.start()
+        await jm.shutdown()
+
+    asyncio.run(start_and_stop())
+    assert not marked
+    first.release()
+    asyncio.run(start_and_stop())
+    assert marked
 
 
 def test_grad_accum_matches_one_big_batch(client):

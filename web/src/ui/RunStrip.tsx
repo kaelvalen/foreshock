@@ -47,7 +47,7 @@ export function RunStrip() {
               </button>
             </>
           ) : (
-            <span>· select a run in Runs</span>
+            <span>Select a run in Runs</span>
           )}
           <span className="ml-auto">
             <span className="num">{runKey}</span> runs the current variant

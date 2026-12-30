@@ -832,12 +832,14 @@ class Template:
     build: Any
     reference: int | None = None  # published parameter count, checked by tests
     source: str = ""
-    tags: list[str] = field(default_factory=list)
+    data: dict[str, Any] = field(default_factory=dict)  # the source a new project starts with
 
+
+MNIST = {"source": "mnist", "split": {"val": 0.15, "seed": 0}}
 
 MODELS = [
-    Template("mlp_mnist", "MLP on MNIST", "model", "vision", "Two-layer perceptron for 28×28 digits.", mlp_mnist),
-    Template("lenet5", "LeNet-5", "model", "vision", "LeCun et al. 1998: conv-pool-conv-pool and three dense layers.", lenet5, 61_706, "LeCun et al. 1998"),
+    Template("mlp_mnist", "MLP on MNIST", "model", "vision", "Two-layer perceptron for 28×28 digits.", mlp_mnist, data=MNIST),
+    Template("lenet5", "LeNet-5", "model", "vision", "LeCun et al. 1998: conv-pool-conv-pool and three dense layers.", lenet5, 61_706, "LeCun et al. 1998", data=MNIST),
     Template("resnet18", "ResNet-18", "model", "vision", "He et al. 2015: 4 stages of basic residual blocks, 224×224, 1000 classes.", resnet18, 11_689_512, "torchvision resnet18"),
     Template("unet_small", "U-Net (small)", "model", "vision", "Encoder-decoder with skip connections for segmentation masks.", unet_small),
     Template("mobilenet_v2", "MobileNetV2", "model", "vision", "Sandler et al. 2018: inverted residuals with depthwise convs and ReLU6, 224×224.", mobilenet_v2, 3_504_872, "torchvision mobilenet_v2"),
@@ -858,9 +860,9 @@ MODELS = [
              "Qwen3-Next pattern: 16 layers, 3 of every 4 Gated DeltaNet (linear time), every 4th gated attention.", hybrid_deltanet_lm),
     Template("lstm_classifier", "BiLSTM classifier", "model", "sequence", "Embedding → 2-layer bidirectional LSTM → final state → classes.", lstm_classifier),
     Template("seq2seq", "Transformer (Vaswani base)", "model", "sequence", "Vaswani et al. 2017: 6+6 layers, d=512, cross-attention, sinusoidal positions.", seq2seq_transformer),
-    Template("vqvae_mnist", "VQ-VAE on MNIST", "model", "generative", "van den Oord et al. 2017: conv encoder, 512-code codebook, straight-through, conv decoder.", vqvae_mnist),
-    Template("ddpm_mnist", "DDPM denoiser on MNIST", "model", "generative", "Ho et al. 2020: noise images at a random step, predict the noise from (x_t, t).", ddpm_mnist),
-    Template("vae_mnist", "VAE on MNIST", "model", "generative", "Kingma & Welling 2013: Gaussian latent, reparameterisation, BCE + KL.", vae_mnist),
+    Template("vqvae_mnist", "VQ-VAE on MNIST", "model", "generative", "van den Oord et al. 2017: conv encoder, 512-code codebook, straight-through, conv decoder.", vqvae_mnist, data=MNIST),
+    Template("ddpm_mnist", "DDPM denoiser on MNIST", "model", "generative", "Ho et al. 2020: noise images at a random step, predict the noise from (x_t, t).", ddpm_mnist, data=MNIST),
+    Template("vae_mnist", "VAE on MNIST", "model", "generative", "Kingma & Welling 2013: Gaussian latent, reparameterisation, BCE + KL.", vae_mnist, data=MNIST),
 ]
 
 BLOCKS = [
@@ -889,7 +891,7 @@ def export() -> list[dict[str, Any]]:
         payload = t.build()
         out.append({
             "id": t.id, "name": t.name, "kind": t.kind, "category": t.category, "doc": t.doc,
-            "reference": t.reference, "source": t.source,
+            "reference": t.reference, "source": t.source, "data": t.data,
             ("graph" if t.kind == "model" else "block"): copy.deepcopy(payload),
         })
     return out

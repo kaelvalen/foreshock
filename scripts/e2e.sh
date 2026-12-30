@@ -5,7 +5,7 @@ cd "$(dirname "$0")/.."
 [ -d /run/opengl-driver/lib ] && export LD_LIBRARY_PATH="/run/opengl-driver/lib${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
 PORT=${WS_E2E_PORT:-7899}
 WS=$(mktemp -d)
-(cd web && pnpm exec vite build >/dev/null)
+[ -n "${WS_SKIP_BUILD:-}" ] || (cd web && pnpm exec vite build >/dev/null)
 WEIGHTSMITH_HOME="$WS" uv run weightsmith serve --port "$PORT" >"$WS/daemon.log" 2>&1 &
 DAEMON=$!
 # `uv run` does not pass the kill on to the daemon: stop its children too, and on Ctrl-C or a timeout

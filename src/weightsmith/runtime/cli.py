@@ -281,7 +281,15 @@ def cmd_serve(args) -> int:
     from .server import create_app
 
     app = create_app(Path(args.workspace) if args.workspace else None, check_host=True)
-    print(f"weightsmith daemon on http://{args.host}:{args.port}  (workspace {app.state.store.root})")
+    root = app.state.store.root
+    if not app.state.store.claim():
+        print(f"another weightsmith process already uses {root}; stop it first, or set WEIGHTSMITH_HOME to another directory", file=sys.stderr)
+        return 1
+    if args.socket:
+        print(f"weightsmith daemon on {args.socket}  (workspace {root})")
+        uvicorn.run(app, uds=args.socket, log_level="warning")
+        return 0
+    print(f"weightsmith daemon on http://{args.host}:{args.port}  (workspace {root})")
     uvicorn.run(app, host=args.host, port=args.port, log_level="warning")
     return 0
 
@@ -293,8 +301,8 @@ def cmd_remote(args) -> int:
         print(f"{args.host!r} is not a host name", file=sys.stderr)
         return 1
     if args.stop:
-        return remote.stop(args.host, args.port)
-    return remote.connect(args.host, args.port, args.local_port, not args.no_open, args.package)
+        return remote.stop(args.host)
+    return remote.connect(args.host, args.local_port, not args.no_open, args.package)
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -306,11 +314,11 @@ def main(argv: list[str] | None = None) -> int:
     p = sub.add_parser("serve")
     p.add_argument("--host", default="127.0.0.1")
     p.add_argument("--port", type=int, default=7860)
+    p.add_argument("--socket", help="listen on this Unix socket instead of a port")
     p.set_defaults(fn=cmd_serve)
 
     p = sub.add_parser("remote", help="run the daemon on another machine over ssh")
     p.add_argument("host", help="as ssh takes it: user@machine, or a name from ~/.ssh/config")
-    p.add_argument("--port", type=int, default=7860, help="the daemon's port there")
     p.add_argument("--local-port", type=int, default=7870, help="the first port to try here")
     p.add_argument("--package", default=f"weightsmith-studio=={__version__}", help="what uv installs there when weightsmith is missing")
     p.add_argument("--no-open", action="store_true", help="do not open the browser")

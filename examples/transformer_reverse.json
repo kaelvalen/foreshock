@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "name": "Tiny Transformer \u00b7 reverse",
+  "name": "Tiny Transformer, reverse",
   "nodes": [
     {
       "id": "tokens",

@@ -251,9 +251,27 @@ showing both side by side was confusing).
 - What it gets wrong: with two nodes without a module in a row it names the nearer one first and lists the other; a small early jump inside the 64 steps can be taken for the cause.
 - **Cost** on GPT-2 small (batch 4×256, bf16, RTX 5060 Laptop): 109 → 114 ms per step, 4%. Three separate operations per activation cost 13%, one norm in a single kernel 7%; leaving gradients out, which had decided none of 150 cases, brought the rest.
 
+## Seeds
+
+- Two runs that differ only in the seed can end further apart than two settings do. A sweep can therefore repeat every setup over several seeds, and Compare groups the runs that differ in nothing else and shows the mean and standard deviation of each group.
+- A setup is called better or worse than the best one only when Welch's 95% interval of the difference excludes zero, corrected for the number of setups compared (Bonferroni). With one seed Compare says that there is nothing to judge by. The interval was checked against SciPy.
+
+## Remote training
+
+- `weightsmith remote` uses the system's `ssh`, so host aliases, keys and jump hosts come from the user's own configuration. The daemon listens on a Unix socket in a directory with mode 0700: it runs code and has no password, and on a shared GPU machine every user can reach a loopback port.
+- A daemon accepts only the origin it serves (and `WEIGHTSMITH_ALLOW_ORIGINS`). It used to accept every port of the machine, which would have let the page from the remote machine drive the local daemon.
+- One process runs jobs in a workspace, held by a lock file. A second daemon used to mark the first one's live runs as interrupted, and so did `weightsmith train` next to a running daemon.
+- The whole daemon runs on the other machine, canvas included. Copying jobs back and forth would have needed data paths and run folders that mean the same thing on both sides.
+- The daemon outlives the connection; `--stop` ends it.
+
+## Package
+
+- `weightsmith` on PyPI belongs to another project, so the package is `weightsmith-studio`. The import and the command stay `weightsmith`; a second command called `weightsmith-studio` makes `uvx weightsmith-studio serve` work.
+- `scripts/build_wheel.sh` builds the canvas into the wheel and fails if it is missing. A clone keeps serving `web/dist`.
+
 ## goodnight before a long run
 
-- goodnight is a dependency pinned to a commit of its repository, not a workspace member like trainscope: Weightsmith only runs its command and reads its JSON report. PyPI's 0.1.0 can name uninitialised memory as the origin of a NaN; go back to PyPI at its next release.
+- goodnight comes from PyPI (0.1.1 or later): Weightsmith runs its command and reads its JSON report. 0.1.0 could name uninitialised memory as the origin of a NaN.
 - The check compiles the job into a temporary folder with trainscope and the node profiler off. trainscope writes through Arrow, which goodnight's file protection cannot redirect, so goodnight would call the whole check void.
 - `train.py` stops at a NaN loss, except under goodnight (`GOODNIGHT_PROBE`): the early exit read as "SystemExit: exit code 2" and hid the node where the NaN began.
 - "Code that never ran" is shown only for `model.py`. In `train.py` it lists the template's options this job does not use.

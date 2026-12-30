@@ -96,9 +96,26 @@ uv run weightsmith doctor                                        # Python, GPU, 
 
 Projects, runs and imported weights live under `~/.weightsmith`. Set `WEIGHTSMITH_HOME` to use another directory.
 
+## Training on another machine
+
+The canvas can stay on a laptop while the training runs on a machine with a GPU that you reach over SSH:
+
+```bash
+weightsmith remote user@gpu-box
+```
+
+This starts the daemon there, forwards `http://127.0.0.1:7870` to it and opens the canvas. The other machine needs
+`weightsmith` or [uv](https://docs.astral.sh/uv/) on its PATH; with uv alone, the first start downloads PyTorch.
+Projects, runs and data paths are those of the other machine.
+
+The connection comes back by itself after a drop, and Ctrl+C closes only the tunnel. The daemon and its runs continue
+until you stop them with `weightsmith remote user@gpu-box --stop`. It listens on a socket in a directory only you can
+open, so other users of a shared machine cannot reach it, as they could with `weightsmith serve` there. SSH uses your own configuration, so aliases, keys and
+jump hosts from `~/.ssh/config` work. If the key has a passphrase, load it into
+`ssh-agent` first, or ssh asks for it at every connection.
+
 ## Reaching the daemon from another machine
 
-The daemon runs training code, so it only answers browser requests from a canvas on this machine
-(any `localhost` / `127.0.0.1` port) or from its own address; a page on another site gets 403, and
-host names other than loopback or an IP are refused (DNS rebinding). To drive it from another
-origin, list it: `WEIGHTSMITH_ALLOW_ORIGINS=https://lab.example,http://10.0.0.7:5173`.
+The daemon runs training code, so it only answers browser requests from the canvas it serves itself. A page
+from anywhere else gets 403, one on another port of the same machine included, and host names other than
+loopback or an IP are refused (DNS rebinding). To drive it from another origin, list it: `WEIGHTSMITH_ALLOW_ORIGINS=https://lab.example,http://10.0.0.7:5173`.

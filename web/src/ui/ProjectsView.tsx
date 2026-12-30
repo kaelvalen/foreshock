@@ -203,7 +203,7 @@ function DaemonRow() {
       >
         Connect
       </button>
-      <span>For a GPU on another machine, run weightsmith remote user@machine in a terminal. It opens that machine's canvas here.</span>
+      <span>For a GPU on another machine, run weightsmith remote user@machine in a terminal; it opens that machine's canvas. A daemon at another address must list this page in WEIGHTSMITH_ALLOW_ORIGINS.</span>
     </div>
   );
 }

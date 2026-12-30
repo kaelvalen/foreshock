@@ -18,6 +18,8 @@ if [ "${1:-}" = "serve" ]; then
   exec uv run weightsmith serve
 fi
 
+# the hot-reloading canvas is served from another port, which the daemon would refuse
+export WEIGHTSMITH_ALLOW_ORIGINS="${WEIGHTSMITH_ALLOW_ORIGINS:-http://localhost:5173,http://127.0.0.1:5173}"
 uv run weightsmith serve &
 DAEMON=$!
 trap 'kill $DAEMON' EXIT

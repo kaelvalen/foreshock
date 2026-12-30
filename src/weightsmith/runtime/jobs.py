@@ -91,7 +91,8 @@ class JobManager:
     # ---------------------------------------------------------------- lifecycle
 
     def start(self) -> None:
-        self.store.mark_interrupted()
+        if self.store.claim():  # else the live runs belong to a daemon that is still up
+            self.store.mark_interrupted()
         self._loop_task = asyncio.create_task(self._scheduler())
 
     async def shutdown(self) -> None:
@@ -108,6 +109,7 @@ class JobManager:
             self._loop_task.cancel()
         for f in self._files.values():
             f.close()
+        self.store.release()
 
     # ------------------------------------------------------------------ submit
 

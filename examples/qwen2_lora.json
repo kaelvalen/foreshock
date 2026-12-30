@@ -111,7 +111,7 @@
         {
           "id": "self_attn",
           "type": "Attention",
-          "label": "self_attn \u00b7 GQA 12/2 \u00b7 RoPE",
+          "label": "self_attn, GQA 12/2, RoPE",
           "params": {
             "dim": 1536,
             "heads": 12,
@@ -155,7 +155,7 @@
         {
           "id": "mlp",
           "type": "GatedMLP",
-          "label": "mlp \u00b7 SwiGLU",
+          "label": "mlp, SwiGLU",
           "params": {
             "dim": 1536,
             "hidden": 8960,

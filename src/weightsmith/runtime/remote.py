@@ -1,8 +1,9 @@
 """`weightsmith remote HOST`: the daemon on a machine with a GPU, the canvas in the browser here.
 
 Everything goes through the system's ssh, so keys, ports and jump hosts come from ~/.ssh/config.
-The remote daemon listens on its own loopback only and keeps running when the connection drops:
-a run goes on while this machine sleeps. Projects and runs live on the remote machine.
+The remote daemon listens on a socket in a directory only its user can open, since it runs code and
+anyone on a shared machine can reach a loopback port. It keeps running when the connection drops: a
+run goes on while this machine sleeps. Projects and runs live on the remote machine.
 """
 
 from __future__ import annotations
@@ -22,22 +23,25 @@ from .. import __version__
 
 # Finds weightsmith on the remote machine, or lets uv fetch it, and starts the daemon in its own
 # session. Everything the daemon prints goes to a log, so a failed start can be shown.
-_START = """
+_DIR = """
+dir="${WEIGHTSMITH_HOME:-$HOME/.weightsmith}/remote"
+"""
+_PREPARE = _DIR + 'mkdir -p "$dir" && chmod 700 "$dir" && cd "$dir" && pwd -P'
+_START = _DIR + """
 PATH="$HOME/.local/bin:$HOME/.cargo/bin:$PATH"
-home="${{WEIGHTSMITH_HOME:-$HOME/.weightsmith}}"
-mkdir -p "$home"
 if command -v weightsmith >/dev/null; then set -- weightsmith
-elif command -v uvx >/dev/null; then set -- uvx --from {package} weightsmith
+elif command -v uvx >/dev/null; then set -- uvx --from "$package" weightsmith
 else echo "neither weightsmith nor uv is installed there; install uv: https://docs.astral.sh/uv/" >&2; exit 3
 fi
 detach=; if command -v setsid >/dev/null; then detach=setsid; fi
-nohup $detach "$@" serve --port {port} >"$home/daemon-{port}.log" 2>&1 </dev/null &
-echo $! >"$home/daemon-{port}.pid"
+nohup $detach "$@" serve --socket "$dir/daemon.sock" >"$dir/daemon.log" 2>&1 </dev/null &
+echo $! >"$dir/daemon.pid"
 """
-_LOG = 'tail -n 5 "${{WEIGHTSMITH_HOME:-$HOME/.weightsmith}}/daemon-{port}.log"'
-_STOP = """
-pid="${{WEIGHTSMITH_HOME:-$HOME/.weightsmith}}/daemon-{port}.pid"
-[ -f "$pid" ] || {{ echo "no daemon was started there by weightsmith remote" >&2; exit 1; }}
+_LOG = _DIR + 'tail -n 5 "$dir/daemon.log"'
+_ALIVE = _DIR + 'kill -0 "$(cat "$dir/daemon.pid")"'
+_STOP = _DIR + """
+pid="$dir/daemon.pid"
+[ -f "$pid" ] || { echo "no daemon was started there by weightsmith remote" >&2; exit 1; }
 p=$(cat "$pid")
 case "$(ps -o args= -p "$p" 2>/dev/null)" in
   *weightsmith*) pkill -TERM -P "$p" 2>/dev/null; kill "$p" 2>/dev/null; echo stopped ;;
@@ -72,42 +76,47 @@ def _health(port: int) -> dict | None:
 
 
 # -q: until the daemon answers, ssh would report every refused connection
-def _tunnel(host: str, local: int, remote: int) -> subprocess.Popen:
-    return subprocess.Popen(_ssh("-qN", "-o", "ExitOnForwardFailure=yes", "-o", "ServerAliveInterval=15", "-L", f"127.0.0.1:{local}:127.0.0.1:{remote}", host),
+def _tunnel(host: str, local: int, remote: str) -> subprocess.Popen:
+    return subprocess.Popen(_ssh("-qN", "-o", "ExitOnForwardFailure=yes", "-o", "ServerAliveInterval=15", "-L", f"127.0.0.1:{local}:{remote}", host),
                             stdin=subprocess.DEVNULL)
 
 
-def stop(host: str, port: int) -> int:
-    r = _on(host, _STOP.format(port=port))
+def stop(host: str) -> int:
+    r = _on(host, _STOP)
     print((r.stdout or r.stderr).strip(), file=sys.stdout if r.returncode == 0 else sys.stderr)
     return r.returncode
 
 
-def connect(host: str, port: int, local: int, open_browser: bool, package: str, wait: float = 1800) -> int:
+def connect(host: str, local: int, open_browser: bool, package: str, wait: float = 1800) -> int:
     # asks for a password or a new host key now, and says at once when the host cannot be reached
     if subprocess.run(_ssh(host, "true")).returncode != 0:
         return 1
     signal.signal(signal.SIGTERM, signal.default_int_handler)  # a plain kill closes the tunnel too
+    r = _on(host, _PREPARE)
+    if r.returncode != 0:
+        print(r.stderr.strip(), file=sys.stderr)
+        return 1
+    remote = r.stdout.strip().splitlines()[-1] + "/daemon.sock"
     local = _free_port(local)
-    tunnel = _tunnel(host, local, port)
+    tunnel = _tunnel(host, local, remote)
     try:
         time.sleep(1)
         health = _health(local)
         if health is None:
             print(f"starting the daemon on {host}; the first time this downloads PyTorch there")
-            r = _on(host, _START.format(port=port, package=shlex.quote(package)))
+            r = _on(host, f"package={shlex.quote(package)}\n{_START}")
             if r.returncode != 0:
                 print(r.stderr.strip(), file=sys.stderr)
                 return 1
             shown, since = "", time.time()
             while (health := _health(local)) is None:
                 if tunnel.poll() is not None:
-                    tunnel = _tunnel(host, local, port)
-                log = _on(host, _LOG.format(port=port)).stdout.strip()
+                    tunnel = _tunnel(host, local, remote)
+                log = _on(host, _LOG).stdout.strip()
                 if log and log != shown:
                     print(log.splitlines()[-1])
                     shown = log
-                alive = _on(host, f'kill -0 "$(cat "${{WEIGHTSMITH_HOME:-$HOME/.weightsmith}}/daemon-{port}.pid")"').returncode == 0
+                alive = _on(host, _ALIVE).returncode == 0
                 if not alive or time.time() - since > wait:
                     print(f"the daemon on {host} did not start:\n{log}", file=sys.stderr)
                     return 1
@@ -116,14 +125,14 @@ def connect(host: str, port: int, local: int, open_browser: bool, package: str, 
             print(f"note: {host} runs weightsmith {health.get('version', '0.1.0')}, this is {__version__}")
         url = f"http://127.0.0.1:{local}"
         print(f"{host} is at {url}\nCtrl+C closes the connection; runs there go on. "
-              f"Stop the daemon with: weightsmith remote {host}{f' --port {port}' if port != 7860 else ''} --stop")
+              f"Stop the daemon with: weightsmith remote {host} --stop")
         if open_browser:
             webbrowser.open(url)
         while True:
             tunnel.wait()
             print("connection lost, trying again")
             time.sleep(3)
-            tunnel = _tunnel(host, local, port)
+            tunnel = _tunnel(host, local, remote)
     except KeyboardInterrupt:
         return 0
     finally:

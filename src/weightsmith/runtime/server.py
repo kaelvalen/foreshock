@@ -11,7 +11,6 @@ import contextlib
 import ipaddress
 import json
 import os
-import re
 import tempfile
 from pathlib import Path
 from typing import Any
@@ -139,7 +138,6 @@ def _thumb(g: dict[str, Any]) -> list[list[float]]:
     return out[:400]
 
 
-LOOPBACK_ORIGIN = r"https?://(localhost|127\.0\.0\.1|\[::1\])(:\d+)?"
 LOOPBACK_HOSTS = {"localhost", "127.0.0.1", "::1"}
 
 
@@ -165,12 +163,13 @@ class OriginGuard:
 
     The daemon runs training code (Python nodes, file paths in jobs), so a page on another site must not be
     able to drive it: CORS alone only hides responses, it does not stop a request from being acted on.
+    Another port of this machine is another site too: `weightsmith remote` opens a page there that a different
+    machine wrote.
     Requests without an Origin (the CLI, scripts, same-origin GETs) pass; check_host adds DNS-rebinding protection.
     """
 
     def __init__(self, app, check_host: bool = False):
         self.app, self.check_host = app, check_host
-        self.loopback = re.compile(LOOPBACK_ORIGIN)
 
     async def __call__(self, scope, receive, send):
         if scope["type"] in ("http", "websocket"):
@@ -184,7 +183,7 @@ class OriginGuard:
 
     def _origin_ok(self, origin: str, host: str, scope) -> bool:
         scheme = "https" if scope.get("scheme") in ("https", "wss") else "http"
-        return bool(self.loopback.fullmatch(origin)) or origin == f"{scheme}://{host}" or origin in extra_origins()
+        return origin == f"{scheme}://{host}" or origin in extra_origins()
 
     @staticmethod
     async def _refuse(scope, receive, send, why: str):
@@ -211,8 +210,7 @@ def create_app(root: Path | None = None, web_dist: Path | None = None, check_hos
 
     app = FastAPI(title="Weightsmith daemon", version=__version__, lifespan=lifespan)
     app.state.store = store
-    # cross-origin reads only for a canvas on this machine (a remote GPU daemon, F6) or the listed origins
-    app.add_middleware(CORSMiddleware, allow_origin_regex=LOOPBACK_ORIGIN, allow_origins=extra_origins(),
+    app.add_middleware(CORSMiddleware, allow_origins=extra_origins(),
                        allow_methods=["*"], allow_headers=["*"])
     app.add_middleware(OriginGuard, check_host=check_host)
 

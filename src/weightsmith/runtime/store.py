@@ -24,6 +24,11 @@ import time
 from pathlib import Path
 from typing import Any
 
+try:
+    import fcntl
+except ImportError:  # Windows
+    fcntl = None  # type: ignore[assignment]
+
 SCHEMA = """
 create table if not exists runs (
     id text primary key,
@@ -70,6 +75,25 @@ class Store:
         self.db = sqlite3.connect(self.root / "weightsmith.db", check_same_thread=False)
         self.db.row_factory = sqlite3.Row
         self.db.executescript(SCHEMA)
+
+        self._claim = None
+
+    def claim(self) -> bool:
+        """Become the one process that runs jobs in this workspace, until release() or exit."""
+        if self._claim is None and fcntl:
+            f = open(self.root / "daemon.lock", "w")
+            try:
+                fcntl.flock(f, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            except BlockingIOError:
+                f.close()
+                return False
+            self._claim = f
+        return True
+
+    def release(self) -> None:
+        if self._claim:
+            self._claim.close()
+            self._claim = None
 
     # ------------------------------------------------------------- projects
 

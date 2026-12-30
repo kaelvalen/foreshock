@@ -7,6 +7,13 @@
   "doc": "Two-layer perceptron for 28\u00d728 digits.",
   "reference": null,
   "source": "",
+  "data": {
+   "source": "mnist",
+   "split": {
+    "val": 0.15,
+    "seed": 0
+   }
+  },
   "graph": {
    "schema": 1,
    "name": "MLP on MNIST",
@@ -85,6 +92,13 @@
   "doc": "LeCun et al. 1998: conv-pool-conv-pool and three dense layers.",
   "reference": 61706,
   "source": "LeCun et al. 1998",
+  "data": {
+   "source": "mnist",
+   "split": {
+    "val": 0.15,
+    "seed": 0
+   }
+  },
   "graph": {
    "schema": 1,
    "name": "LeNet-5",
@@ -248,6 +262,7 @@
   "doc": "He et al. 2015: 4 stages of basic residual blocks, 224\u00d7224, 1000 classes.",
   "reference": 11689512,
   "source": "torchvision resnet18",
+  "data": {},
   "graph": {
    "schema": 1,
    "name": "ResNet-18",
@@ -728,6 +743,7 @@
   "doc": "Encoder-decoder with skip connections for segmentation masks.",
   "reference": null,
   "source": "",
+  "data": {},
   "graph": {
    "schema": 1,
    "name": "U-Net (small)",
@@ -1039,6 +1055,7 @@
   "doc": "Sandler et al. 2018: inverted residuals with depthwise convs and ReLU6, 224\u00d7224.",
   "reference": 3504872,
   "source": "torchvision mobilenet_v2",
+  "data": {},
   "graph": {
    "schema": 1,
    "name": "MobileNetV2",
@@ -1713,6 +1730,7 @@
   "doc": "Dosovitskiy et al. 2020: 16\u00d716 patches, [CLS] token, 12 pre-LN blocks.",
   "reference": 86567656,
   "source": "torchvision vit_b_16",
+  "data": {},
   "graph": {
    "schema": 1,
    "name": "ViT-B/16",
@@ -1981,6 +1999,7 @@
   "doc": "Devlin et al. 2018: 12 post-LN encoder layers, token types, pooler.",
   "reference": 109482240,
   "source": "bert-base-uncased",
+  "data": {},
   "graph": {
    "schema": 1,
    "name": "BERT-base (uncased)",
@@ -2322,6 +2341,7 @@
   "doc": "paraphrase-multilingual-MiniLM-L12-v2: 384-dim sentence encoder, mean pooling.",
   "reference": 117653760,
   "source": "sentence-transformers",
+  "data": {},
   "graph": {
    "schema": 1,
    "name": "paraphrase-multilingual-MiniLM-L12-v2",
@@ -2689,6 +2709,7 @@
   "doc": "Sentence encoder with a shared relative position bias, mean pooling, L2-normalised.",
   "reference": 109486464,
   "source": "sentence-transformers",
+  "data": {},
   "graph": {
    "schema": 1,
    "name": "all-mpnet-base-v2",
@@ -3062,6 +3083,7 @@
   "doc": "Radford et al. 2019: 12 pre-LN causal blocks, learned positions, tied head.",
   "reference": 124439808,
   "source": "openai-community/gpt2",
+  "data": {},
   "graph": {
    "schema": 1,
    "name": "GPT-2 small",
@@ -3308,6 +3330,7 @@
   "doc": "16 layers, GQA 32/8, RoPE \u03b8=5e5, SwiGLU, tied embeddings.",
   "reference": 1235814400,
   "source": "meta-llama/Llama-3.2-1B",
+  "data": {},
   "graph": {
    "schema": 1,
    "name": "Llama 3.2 1B",
@@ -3531,6 +3554,7 @@
   "doc": "28 layers, GQA 12/2 with q/k/v bias, RoPE \u03b8=1e6, SwiGLU, tied embeddings.",
   "reference": 1543714304,
   "source": "Qwen/Qwen2.5-1.5B",
+  "data": {},
   "graph": {
    "schema": 1,
    "name": "Qwen2.5-1.5B",
@@ -3748,6 +3772,7 @@
   "doc": "32 layers, 8 SwiGLU experts, top-2 softmax routing.",
   "reference": 46702792704,
   "source": "mistralai/Mixtral-8x7B-v0.1",
+  "data": {},
   "graph": {
    "schema": 1,
    "name": "Mixtral 8x7B",
@@ -3959,6 +3984,7 @@
   "doc": "48 layers in iRoPE groups of 4, 16 experts top-1 plus a shared expert.",
   "reference": null,
   "source": "computed; the release reports ~109B with the vision encoder",
+  "data": {},
   "graph": {
    "schema": 1,
    "name": "Llama 4 Scout (text)",
@@ -4425,6 +4451,7 @@
   "doc": "Gu & Dao 2023: 24 selective state-space blocks, no attention.",
   "reference": 129135360,
   "source": "state-spaces/mamba-130m",
+  "data": {},
   "graph": {
    "schema": 1,
    "name": "Mamba-130M",
@@ -4588,6 +4615,7 @@
   "doc": "Geiping et al. 2025: 2 prelude layers, one core layer looped 4\u201316 times in training (gradients through the last 8), 2 coda layers; loop longer at inference to think more.",
   "reference": null,
   "source": "",
+  "data": {},
   "graph": {
    "schema": 1,
    "name": "Recurrent-depth LM",
@@ -4858,6 +4886,7 @@
   "doc": "Qwen3-Next pattern: 16 layers, 3 of every 4 Gated DeltaNet (linear time), every 4th gated attention.",
   "reference": null,
   "source": "",
+  "data": {},
   "graph": {
    "schema": 1,
    "name": "Hybrid DeltaNet LM",
@@ -5294,6 +5323,7 @@
   "doc": "Embedding \u2192 2-layer bidirectional LSTM \u2192 final state \u2192 classes.",
   "reference": null,
   "source": "",
+  "data": {},
   "graph": {
    "schema": 1,
    "name": "BiLSTM text classifier",
@@ -5381,6 +5411,7 @@
   "doc": "Vaswani et al. 2017: 6+6 layers, d=512, cross-attention, sinusoidal positions.",
   "reference": null,
   "source": "",
+  "data": {},
   "graph": {
    "schema": 1,
    "name": "Transformer (Vaswani base)",
@@ -5832,6 +5863,13 @@
   "doc": "van den Oord et al. 2017: conv encoder, 512-code codebook, straight-through, conv decoder.",
   "reference": null,
   "source": "",
+  "data": {
+   "source": "mnist",
+   "split": {
+    "val": 0.15,
+    "seed": 0
+   }
+  },
   "graph": {
    "schema": 1,
    "name": "VQ-VAE on MNIST",
@@ -6029,6 +6067,13 @@
   "doc": "Ho et al. 2020: noise images at a random step, predict the noise from (x_t, t).",
   "reference": null,
   "source": "",
+  "data": {
+   "source": "mnist",
+   "split": {
+    "val": 0.15,
+    "seed": 0
+   }
+  },
   "graph": {
    "schema": 1,
    "name": "DDPM denoiser on MNIST",
@@ -6181,6 +6226,13 @@
   "doc": "Kingma & Welling 2013: Gaussian latent, reparameterisation, BCE + KL.",
   "reference": null,
   "source": "",
+  "data": {
+   "source": "mnist",
+   "split": {
+    "val": 0.15,
+    "seed": 0
+   }
+  },
   "graph": {
    "schema": 1,
    "name": "VAE on MNIST",
@@ -6325,6 +6377,7 @@
   "doc": "GPT-2 / ViT layer.",
   "reference": null,
   "source": "",
+  "data": {},
   "block": {
    "nodes": [
     {
@@ -6465,6 +6518,7 @@
   "doc": "BERT layer.",
   "reference": null,
   "source": "",
+  "data": {},
   "block": {
    "nodes": [
     {
@@ -6603,6 +6657,7 @@
   "doc": "RMSNorm, GQA with RoPE, SwiGLU.",
   "reference": null,
   "source": "",
+  "data": {},
   "block": {
    "nodes": [
     {
@@ -6735,6 +6790,7 @@
   "doc": "Llama layer with a top-k routed expert MLP.",
   "reference": null,
   "source": "",
+  "data": {},
   "block": {
    "nodes": [
     {
@@ -6862,6 +6918,7 @@
   "doc": "3 RoPE/chunked + 1 NoPE layer, sigmoid MoE with shared expert.",
   "reference": null,
   "source": "",
+  "data": {},
   "block": {
    "nodes": [
     {
@@ -7244,6 +7301,7 @@
   "doc": "Self-attention, cross-attention to a memory, MLP.",
   "reference": null,
   "source": "",
+  "data": {},
   "block": {
    "nodes": [
     {
@@ -7407,6 +7465,7 @@
   "doc": "Two 3\u00d73 conv-BN, identity shortcut.",
   "reference": null,
   "source": "",
+  "data": {},
   "block": {
    "nodes": [
     {
@@ -7528,6 +7587,7 @@
   "doc": "Stride-2 basic block with a 1\u00d71 shortcut.",
   "reference": null,
   "source": "",
+  "data": {},
   "block": {
    "nodes": [
     {
@@ -7678,6 +7738,7 @@
   "doc": "(conv \u2192 BN \u2192 ReLU) \u00d7 2.",
   "reference": null,
   "source": "",
+  "data": {},
   "block": {
    "nodes": [
     {
@@ -7786,6 +7847,7 @@
   "doc": "1\u00d71 expand, 3\u00d73 depthwise, 1\u00d71 project, shortcut.",
   "reference": null,
   "source": "",
+  "data": {},
   "block": {
    "nodes": [
     {
@@ -7934,6 +7996,7 @@
   "doc": "Same without the shortcut; changes channels or stride.",
   "reference": null,
   "source": "",
+  "data": {},
   "block": {
    "nodes": [
     {
@@ -8073,6 +8136,7 @@
   "doc": "x + Mamba(RMSNorm(x)).",
   "reference": null,
   "source": "",
+  "data": {},
   "block": {
    "nodes": [
     {
@@ -8151,6 +8215,7 @@
   "doc": "Delta-rule linear attention, then SwiGLU.",
   "reference": null,
   "source": "",
+  "data": {},
   "block": {
    "nodes": [
     {
@@ -8268,6 +8333,7 @@
   "doc": "Qwen3-Next: linear-time layers with one gated attention layer.",
   "reference": null,
   "source": "",
+  "data": {},
   "block": {
    "nodes": [
     {
@@ -8619,6 +8685,7 @@
   "doc": "Attention and SwiGLU on an n-stream residual.",
   "reference": null,
   "source": "",
+  "data": {},
   "block": {
    "nodes": [
     {
