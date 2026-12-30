@@ -9,10 +9,10 @@ import pytest
 import torch
 from node_cases import cases
 
-from weightsmith_codegen.emit import compile_graph
-from weightsmith_codegen.project import concrete
-from weightsmith_core import templates, validate
-from weightsmith_core.registry import REGISTRY, expand_defaults
+from weightsmith.codegen.emit import compile_graph
+from weightsmith.codegen.project import concrete
+from weightsmith.core import templates, validate
+from weightsmith.core.registry import REGISTRY, expand_defaults
 
 CASES = cases()
 cases_by_name = dict(CASES)

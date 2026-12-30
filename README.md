@@ -75,7 +75,7 @@ uv run weightsmith import Qwen/Qwen2.5-1.5B-Instruct
 The model opens as a project with its real weights. Add LoRA, press Run, and compare answers with and without the
 adapter; Qwen2.5-1.5B with LoRA fits in 8 GB of GPU memory. Llama, Mistral, Qwen2, Qwen3, Mixtral, GPT-2, BERT, MPNet
 and Mamba checkpoints import, and all but Mixtral and GPT-2 can be exported back to Hugging Face format.
-[What the importer covers](importers/README.md)
+[What the importer covers](docs/importers.md)
 
 ## Limits
 

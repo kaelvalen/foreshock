@@ -9,10 +9,10 @@ import torch
 import torch.nn.functional as F
 from node_cases import cases
 
-from weightsmith_codegen.blocks import BLOCKS
-from weightsmith_codegen.emit import compile_graph
-from weightsmith_codegen.project import smoke_test
-from weightsmith_core import validate
+from weightsmith.codegen.blocks import BLOCKS
+from weightsmith.codegen.emit import compile_graph
+from weightsmith.codegen.project import smoke_test
+from weightsmith.core import validate
 
 CASES = dict(cases())
 
@@ -196,7 +196,7 @@ def test_mel_filters_cover_the_spectrum_once():
 
 
 def test_preference_records_become_chosen_rejected_pairs(monkeypatch):
-    from weightsmith_codegen.templates import data
+    from weightsmith.codegen.templates import data
 
     class Tok:  # one id per character; the prompt turn ends in "|"
         pad_token_id = 0

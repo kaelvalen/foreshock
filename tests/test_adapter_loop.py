@@ -14,9 +14,9 @@ transformers = pytest.importorskip("transformers")
 
 from fastapi.testclient import TestClient  # noqa: E402
 
-from weightsmith_core import select  # noqa: E402
-from weightsmith_importers import hf  # noqa: E402
-from weightsmith_runtime.server import create_app  # noqa: E402
+from weightsmith.core import select  # noqa: E402
+from weightsmith.importers import hf  # noqa: E402
+from weightsmith.runtime.server import create_app  # noqa: E402
 
 TOKENIZER = "Qwen/Qwen2.5-0.5B-Instruct"
 
@@ -127,7 +127,7 @@ def test_export_hf_folds_lora_into_a_transformers_checkpoint(imported, tmp_path)
 
 
 def test_try_it_answers_the_same_with_the_kv_cache(imported, tmp_path):
-    from weightsmith_runtime import playground
+    from weightsmith.runtime import playground
 
     job = fact_job(imported, kappa=1e9)
     with TestClient(create_app(tmp_path / "ws", web_dist=tmp_path / "x")) as c:

@@ -152,7 +152,7 @@ export function moveNodes(g: Graph, scope: string, pos: Record<string, Position>
   });
 }
 
-/** Bulk selection, mirroring core/weightsmith_core/select.py. */
+/** Bulk selection, mirroring src/weightsmith/core/select.py. */
 export function matchNodes(g: Graph, types: string[] | null, pattern: string): [string, string][] {
   const re = new RegExp("^" + pattern.replace(/[.+^${}()|[\]\\]/g, "\\$&").replace(/\*/g, ".*").replace(/\?/g, ".") + "$");
   const bodies: [string, Node[]][] = [["", g.nodes], ...Object.entries(g.subgraphs ?? {}).map(([k, v]) => [k, v.nodes] as [string, Node[]])];

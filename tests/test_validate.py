@@ -1,6 +1,6 @@
 import copy
 
-from weightsmith_core import validate
+from weightsmith.core import validate
 
 
 def codes(a):

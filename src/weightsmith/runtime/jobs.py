@@ -21,10 +21,10 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
-from weightsmith_codegen import project as codegen
-from weightsmith_codegen.emit import compile_graph
-from weightsmith_codegen.templates import data as data_template
-from weightsmith_core import ir
+from weightsmith.codegen import project as codegen
+from weightsmith.codegen.emit import compile_graph
+from weightsmith.codegen.templates import data as data_template
+from weightsmith.core import ir
 
 from . import nightcheck
 from .preview import preflight
@@ -406,7 +406,7 @@ def merge_adapters(run_dir: Path, graph: ir.Graph) -> tuple[str, dict]:
     """Fold LoRA into the base weights: plain model.py (no LoRA) + matching state dict."""
     import torch
 
-    from weightsmith_codegen.project import _load_module
+    from weightsmith.codegen.project import _load_module
 
     mod = _load_module(run_dir / "model.py", f"ws_merge_{run_dir.name}")
     model = mod.Model()
@@ -434,7 +434,7 @@ def export_hf(store: Store, rid: str, dest: Path, source: str | None = None) -> 
     """The run's weights as a Hugging Face checkpoint, LoRA folded in; zipped."""
     import torch
 
-    from weightsmith_importers import hf
+    from weightsmith.importers import hf
 
     source = source or hf_source(store, rid)
     if not source:

@@ -1,4 +1,4 @@
-"""Generated building blocks for the node types in core/weightsmith_core/nodes_frontier.py.
+"""Generated building blocks for the node types in src/weightsmith/core/nodes_frontier.py.
 
 Plain PyTorch, no kernels: each class is meant to be read. Parameter names match the
 registry's `weights`, so the analyzer's counts equal what PyTorch builds.

@@ -1,5 +1,5 @@
 // Helpers shared by the shape rules (registry.ts, rules_more.ts). Mirror of the
-// helpers at the top of core/weightsmith_core/registry.py.
+// helpers at the top of src/weightsmith/core/registry.py.
 
 import { FLOAT_DTYPES, ShapeError, SymbolEnv, TensorType, fmtShape } from "./shapes";
 

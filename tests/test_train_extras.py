@@ -8,7 +8,7 @@ from importlib import resources
 
 def _train():
     """LRFind alone: train.py imports the run's generated model.py, so the class is lifted out of the source."""
-    src = (resources.files("weightsmith_codegen") / "templates" / "train.py").read_text()
+    src = (resources.files("weightsmith.codegen") / "templates" / "train.py").read_text()
     cls = next(n for n in ast.parse(src).body if isinstance(n, ast.ClassDef) and n.name == "LRFind")
     ns: dict = {"math": math}
     exec(compile(ast.Module([cls], []), "train.py", "exec"), ns)  # noqa: S102 - our own template

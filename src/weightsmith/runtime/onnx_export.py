@@ -18,10 +18,10 @@ from typing import Any
 import torch
 from torch import nn
 
-from weightsmith_codegen.emit import compile_graph
-from weightsmith_codegen.project import _load_module
-from weightsmith_core import ir, pynode, validate
-from weightsmith_core.registry import expand_defaults
+from weightsmith.codegen.emit import compile_graph
+from weightsmith.codegen.project import _load_module
+from weightsmith.core import ir, pynode, validate
+from weightsmith.core.registry import expand_defaults
 
 from .jobs import merge_adapters
 from .store import Store

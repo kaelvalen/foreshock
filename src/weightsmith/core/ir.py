@@ -11,7 +11,6 @@ import hashlib
 import json
 import operator as _op
 from collections.abc import Callable
-from importlib import resources
 from pathlib import Path
 from typing import Any
 
@@ -27,11 +26,7 @@ _COSMETIC_NODE_FIELDS = ("label",)
 
 
 def schema_path() -> Path:
-    """Locate ir.schema.json both in a source checkout and in an installed wheel."""
-    repo = Path(__file__).resolve().parents[2] / "schema" / "ir.schema.json"
-    if repo.exists():
-        return repo
-    return Path(str(resources.files("weightsmith_core") / "_schema" / "ir.schema.json"))
+    return Path(__file__).resolve().parents[1] / "schema" / "ir.schema.json"
 
 
 _validator = None

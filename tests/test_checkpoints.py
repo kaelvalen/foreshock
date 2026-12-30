@@ -11,8 +11,8 @@ from conftest import tiny_classifier
 from fastapi.testclient import TestClient
 from test_runtime import submit, wait
 
-from weightsmith_codegen import project
-from weightsmith_runtime.server import create_app
+from weightsmith.codegen import project
+from weightsmith.runtime.server import create_app
 
 
 def _run(d, **train):

@@ -7,8 +7,8 @@ import pytest
 from conftest import tiny_classifier
 from fastapi.testclient import TestClient
 
-from weightsmith_runtime import nightcheck
-from weightsmith_runtime.server import create_app
+from weightsmith.runtime import nightcheck
+from weightsmith.runtime.server import create_app
 
 
 @pytest.fixture

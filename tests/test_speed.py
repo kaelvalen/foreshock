@@ -2,7 +2,7 @@
 
 import torch
 
-from weightsmith_codegen.blocks import BLOCKS
+from weightsmith.codegen.blocks import BLOCKS
 
 
 def _blocks():

@@ -1,4 +1,4 @@
-// Parametric subgraphs, mirroring ir.eval_arg / ir.instantiate in core/weightsmith_core/ir.py:
+// Parametric subgraphs, mirroring ir.eval_arg / ir.instantiate in src/weightsmith/core/ir.py:
 // node params inside a block may be "$name" or plain arithmetic such as "$C*2".
 
 import type { Graph, Node } from "./types";

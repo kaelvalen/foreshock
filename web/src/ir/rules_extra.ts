@@ -1,4 +1,4 @@
-// Mirror of core/weightsmith_core/nodes_extra.py: activations, element-wise math, tensor
+// Mirror of src/weightsmith/core/nodes_extra.py: activations, element-wise math, tensor
 // plumbing, 3-D pooling and norms, attention biases, linear attention, timesteps, VQ,
 // graph convolution and more losses.
 

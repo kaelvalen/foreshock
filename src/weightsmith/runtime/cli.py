@@ -23,7 +23,7 @@ from pathlib import Path
 
 def _load_job(path: Path) -> dict:
     """A job file, or a bare graph (then data/train take defaults). {"$ref": "x.json"} pulls a graph from a file."""
-    from weightsmith_core import ir
+    from weightsmith.core import ir
 
     d = json.loads(path.read_text())
     if "nodes" in d:
@@ -35,7 +35,7 @@ def _load_job(path: Path) -> dict:
 
 
 def cmd_validate(args) -> int:
-    from weightsmith_core import ir, pynode, validate
+    from weightsmith.core import ir, pynode, validate
 
     a = validate.analyze(ir.load(args.graph), pynode.default_bridge())
     for i in a.issues:
@@ -49,9 +49,9 @@ def cmd_validate(args) -> int:
 
 
 def cmd_compile(args) -> int:
-    from weightsmith_codegen.emit import CodegenError
-    from weightsmith_codegen.project import write_run
-    from weightsmith_core import pynode
+    from weightsmith.codegen.emit import CodegenError
+    from weightsmith.codegen.project import write_run
+    from weightsmith.core import pynode
 
     job = _load_job(Path(args.graph))
     try:
@@ -69,7 +69,7 @@ def _fmt_metric(ev: dict) -> str:
 
 
 def cmd_train(args) -> int:
-    from weightsmith_core import pynode
+    from weightsmith.core import pynode
 
     from .jobs import JobManager
     from .store import Store
@@ -138,7 +138,7 @@ def cmd_runs(args) -> int:
 
 
 def cmd_diff(args) -> int:
-    from weightsmith_core import diff, ir
+    from weightsmith.core import diff, ir
 
     d = diff.diff(ir.load(args.a), ir.load(args.b))
     if d["same"]:

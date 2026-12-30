@@ -1,11 +1,11 @@
 """Hugging Face → Weightsmith: graph from config.json, weights from safetensors.
 
-Supported families (the scope is fixed on purpose; see importers/README.md):
+Supported families (the scope is fixed on purpose; see docs/importers.md):
 llama, mistral, qwen2, qwen3, mixtral, gpt2, bert, mpnet, mamba. Each family maps onto the
 same templates the canvas offers, so an imported model is an ordinary editable graph
 whose parameter names line up with the generated model.py.
 
-    from weightsmith_importers import hf
+    from weightsmith.importers import hf
     res = hf.import_model("Qwen/Qwen2.5-1.5B-Instruct", out_dir)   # → graph, weights file, tokenizer
 
 tests/test_importers.py builds tiny random models with transformers, imports them and
@@ -20,8 +20,8 @@ from collections.abc import Callable, Iterator
 from pathlib import Path
 from typing import Any
 
-from weightsmith_core import templates
-from weightsmith_core.templates import Body
+from weightsmith.core import templates
+from weightsmith.core.templates import Body
 
 FAMILIES = ("llama", "mistral", "qwen2", "qwen3", "mixtral", "gpt2", "bert", "mpnet", "mamba")
 

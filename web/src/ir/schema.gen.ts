@@ -1,4 +1,4 @@
-/* Generated from schema/ir.schema.json by `pnpm gen`. Do not edit. */
+/* Generated from src/weightsmith/schema/ir.schema.json by `pnpm gen`. Do not edit. */
 
 /**
  * [source node.port, target node.port]. Only dataflow is an edge.
@@ -91,6 +91,13 @@ export interface Adapt {
 export interface SubgraphDef {
   nodes: Node[];
   edges: Edge[];
+  /**
+   * Block parameters with defaults. Node params inside the block may reference them as "$name" or an arithmetic expression such as "$C*2"; a Subgraph node overrides them with params.args.
+   */
+  params?: {
+    [k: string]: unknown;
+  };
+  doc?: string;
   layout?: {
     [k: string]: Position;
   };

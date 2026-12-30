@@ -13,8 +13,8 @@ import time
 import urllib.request
 from pathlib import Path
 
-from weightsmith_core import ir, templates, validate
-from weightsmith_core.templates import Body
+from weightsmith.core import ir, templates, validate
+from weightsmith.core.templates import Body
 
 LOOPS, D, VOCAB, T = 6, 64, 16, 16
 
@@ -88,7 +88,7 @@ def save(p: dict, port: str) -> None:
         urllib.request.urlopen(req, timeout=10).read()
         print(f"saved through {url}: variants {', '.join(p['variants'])}")
     except Exception:
-        from weightsmith_runtime.store import Store
+        from weightsmith.runtime.store import Store
 
         Store().save_project(p)
         print(f"daemon not reachable; wrote ~/.weightsmith/projects/{slug}.json: variants {', '.join(p['variants'])}")

@@ -37,8 +37,9 @@ import data  # noqa: E402
 from model import Model  # noqa: E402
 
 try:  # optional: records per-layer diagnostics under scope/ (pip install trainscope)
-    from trainscope import TrainScope
     from trainscope.core.config import load_config
+
+    from trainscope import TrainScope
 except ImportError:
     TrainScope = None
 

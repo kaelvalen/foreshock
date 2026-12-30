@@ -1,4 +1,4 @@
-// Mirror of core/weightsmith_core/nodes_frontier.py: delta-rule, latent, differential and window
+// Mirror of src/weightsmith/core/nodes_frontier.py: delta-rule, latent, differential and window
 // attention, hashed n-gram and product-key memories, hyper-connections, short convolutions, ternary
 // linears, spectrograms, graph attention and two sequence losses.
 

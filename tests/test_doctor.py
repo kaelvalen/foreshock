@@ -1,6 +1,6 @@
 import json
 
-from weightsmith_runtime import cli, doctor
+from weightsmith.runtime import cli, doctor
 
 
 def test_collect_report_and_format(tmp_path):

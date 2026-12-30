@@ -11,9 +11,9 @@ import torch
 
 transformers = pytest.importorskip("transformers")
 
-from weightsmith_codegen.emit import compile_graph  # noqa: E402
-from weightsmith_core import validate  # noqa: E402
-from weightsmith_importers import hf  # noqa: E402
+from weightsmith.codegen.emit import compile_graph  # noqa: E402
+from weightsmith.core import validate  # noqa: E402
+from weightsmith.importers import hf  # noqa: E402
 
 LLAMA3 = {"rope_type": "llama3", "factor": 8.0, "low_freq_factor": 1.0, "high_freq_factor": 4.0, "original_max_position_embeddings": 16}
 

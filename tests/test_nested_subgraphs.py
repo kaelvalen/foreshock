@@ -2,8 +2,8 @@
 
 import torch
 
-from weightsmith_codegen.emit import compile_graph
-from weightsmith_core import validate
+from weightsmith.codegen.emit import compile_graph
+from weightsmith.core import validate
 
 
 def nested(inner_repeat: int = 2, outer_repeat: int = 3) -> dict:

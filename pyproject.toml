@@ -27,7 +27,7 @@ onnx = ["onnx>=1.16", "onnxscript>=0.2", "onnxruntime>=1.18"]
 Repository = "https://github.com/kaelvalen/weightsmith"
 
 [project.scripts]
-weightsmith = "weightsmith_runtime.cli:main"
+weightsmith = "weightsmith.runtime.cli:main"
 
 [dependency-groups]
 dev = ["pytest>=8", "pytest-asyncio>=0.23", "aiofiles>=23.0", "prometheus-client>=0.20", "ruptures>=1.1", "accelerate>=1.1", "lightning>=2.0", "ruff>=0.4", "mypy>=1.9", "types-PyYAML>=6.0", "httpx>=0.27", "safetensors>=0.4", "huggingface_hub>=0.25", "tokenizers>=0.20", "transformers>=4.45"]
@@ -37,15 +37,7 @@ requires = ["hatchling"]
 build-backend = "hatchling.build"
 
 [tool.hatch.build.targets.wheel]
-packages = [
-  "core/weightsmith_core",
-  "codegen/weightsmith_codegen",
-  "runtime/weightsmith_runtime",
-  "importers/weightsmith_importers",
-]
-
-[tool.hatch.build.targets.wheel.force-include]
-"schema" = "weightsmith_core/_schema"
+packages = ["src/weightsmith"]
 
 [[tool.uv.index]]
 name = "pytorch-cu128"
@@ -75,7 +67,6 @@ testpaths = ["tests"]
 [tool.ruff]
 line-length = 100
 target-version = "py312"
-src = ["core", "codegen", "runtime", "importers"]
 # snapshots are generated code: tests/test_codegen.py compares them byte for byte
 extend-exclude = ["tests/snapshots", "trainscope"]
 

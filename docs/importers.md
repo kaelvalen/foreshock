@@ -1,4 +1,4 @@
-# importers · Hugging Face → Weightsmith
+# Importing from Hugging Face
 
 ```bash
 uv run weightsmith import Qwen/Qwen2.5-1.5B-Instruct          # repo id or a local directory
@@ -42,4 +42,4 @@ transformers.
 Not supported, by design: RoPE variants other than llama3/linear, Gemma-style 4-norm sandwich
 blocks, sliding-window attention (Mistral's window is ignored;
 exact for sequences shorter than the window), vision towers. Adding a family is a builder
-and a key map in `weightsmith_importers/hf.py`, plus a case in the equivalence test.
+and a key map in `src/weightsmith/importers/hf.py`, plus a case in the equivalence test.

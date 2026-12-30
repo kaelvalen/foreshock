@@ -1,4 +1,4 @@
-// Shape rules and parameter counts, mirrored from core/weightsmith_core/registry.py.
+// Shape rules and parameter counts, mirrored from src/weightsmith/core/registry.py.
 // Ports, params and docs are not duplicated: they come from catalog.json, which
 // scripts/gen_fixtures.py writes from the Python registry.
 

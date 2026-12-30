@@ -1,4 +1,4 @@
-// Mirror of core/weightsmith_core/validate.py for instant feedback while editing.
+// Mirror of src/weightsmith/core/validate.py for instant feedback while editing.
 // The daemon's analysis is authoritative (and the only one that can run Python
 // nodes); on disagreement Python wins. cross.test.ts keeps the two in step.
 

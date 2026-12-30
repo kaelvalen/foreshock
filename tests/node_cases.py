@@ -6,7 +6,7 @@ from __future__ import annotations
 
 from typing import Any
 
-from weightsmith_core import templates
+from weightsmith.core import templates
 
 
 def _g(nodes: list[dict], edges: list[list[str]], subgraphs: dict | None = None) -> dict[str, Any]:
@@ -331,7 +331,7 @@ def block_cases() -> list[tuple[str, dict[str, Any]]]:
             shape = []
             for d in n["params"]["shape"]:
                 if isinstance(d, str) and d.startswith("$"):
-                    from weightsmith_core.ir import block_args, eval_arg
+                    from weightsmith.core.ir import block_args, eval_arg
 
                     d = eval_arg(d[1:], block_args(body, args))
                 elif d in ("H", "W"):

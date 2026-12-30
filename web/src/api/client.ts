@@ -1,4 +1,4 @@
-// Thin client for the Weightsmith daemon (runtime/weightsmith_runtime/server.py).
+// Thin client for the Weightsmith daemon (src/weightsmith/runtime/server.py).
 
 import type { Graph } from "../ir/types";
 

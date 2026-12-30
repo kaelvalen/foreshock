@@ -1,4 +1,4 @@
-// Renders core/weightsmith_core/diff.py output: what changed between two graphs.
+// Renders src/weightsmith/core/diff.py output: what changed between two graphs.
 
 const val = (v: unknown) => (v === undefined || v === null ? "—" : typeof v === "object" ? JSON.stringify(v) : String(v));
 

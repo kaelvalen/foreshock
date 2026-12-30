@@ -13,9 +13,9 @@ from typing import Any
 
 import yaml
 
-from weightsmith_core import ir
-from weightsmith_core.registry import expand_defaults
-from weightsmith_core.shapes import is_symbol
+from weightsmith.core import ir
+from weightsmith.core.registry import expand_defaults
+from weightsmith.core.shapes import is_symbol
 
 from .emit import Compiled, compile_graph, py_name
 
@@ -102,7 +102,7 @@ def job_hashes(job: dict[str, Any]) -> dict[str, str]:
 
 
 def _template(name: str) -> str:
-    return (resources.files("weightsmith_codegen") / "templates" / name).read_text()
+    return (resources.files("weightsmith.codegen") / "templates" / name).read_text()
 
 
 def _config(job: dict[str, Any], compiled: Compiled) -> dict[str, Any]:

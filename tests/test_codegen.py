@@ -6,9 +6,9 @@ import pytest
 import torch
 from conftest import EXAMPLES, ROOT, load_example
 
-from weightsmith_codegen.emit import CodegenError, compile_graph
-from weightsmith_codegen.project import smoke_test, write_run
-from weightsmith_core import select
+from weightsmith.codegen.emit import CodegenError, compile_graph
+from weightsmith.codegen.project import smoke_test, write_run
+from weightsmith.core import select
 
 SNAPSHOTS = ROOT / "tests" / "snapshots"
 EXAMPLE_NAMES = ["mlp_lora", "mnist_mlp", "transformer_reverse"]
@@ -155,7 +155,7 @@ MNIST_CONFIG_HASH = "1c60f20bccaf93d9be499fd8cda88b12d651e546dca363d7f14cedf1450
 def test_diagnostics_not_in_run_identity():
     from conftest import tiny_classifier
 
-    from weightsmith_codegen.project import job_hashes
+    from weightsmith.codegen.project import job_hashes
 
     job = tiny_classifier()
     off = tiny_classifier(diagnostics={"trainscope": False})
@@ -165,7 +165,7 @@ def test_diagnostics_not_in_run_identity():
 
 
 def test_module_map_covers_parameters(tmp_path):
-    from weightsmith_codegen.project import _load_module
+    from weightsmith.codegen.project import _load_module
 
     job = json.loads((EXAMPLES / "transformer_reverse.job.json").read_text())
     job["graph"] = load_example("transformer_reverse")  # the job file references it via $ref
@@ -185,7 +185,7 @@ def test_split_keeps_the_data_order():
     over a few pairs drifted 2× in divergence when the train side came back permuted)."""
     import importlib.util
 
-    spec = importlib.util.spec_from_file_location("data_tpl", ROOT / "codegen" / "weightsmith_codegen" / "templates" / "data.py")
+    spec = importlib.util.spec_from_file_location("data_tpl", ROOT / "src" / "weightsmith" / "codegen" / "templates" / "data.py")
     data = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(data)
     train, val = data.build({"data": {"source": "synthetic", "n": 40, "split": {"val": 0.25, "seed": 3}}})
@@ -202,9 +202,9 @@ def test_tokens_source_reads_windows_lazily(tmp_path):
 
     import numpy as np
 
-    from weightsmith_runtime.preview import preview
+    from weightsmith.runtime.preview import preview
 
-    spec = importlib.util.spec_from_file_location("data_tpl", ROOT / "codegen" / "weightsmith_codegen" / "templates" / "data.py")
+    spec = importlib.util.spec_from_file_location("data_tpl", ROOT / "src" / "weightsmith" / "codegen" / "templates" / "data.py")
     data = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(data)
     np.arange(1001, dtype=np.uint16).tofile(tmp_path / "train.bin")  # 1000 targets: 10 windows of 100
@@ -251,7 +251,7 @@ def test_safetensors_source_keeps_the_declared_dtype(tmp_path):
 
     from safetensors.torch import save_file
 
-    spec = importlib.util.spec_from_file_location("data_tpl", ROOT / "codegen" / "weightsmith_codegen" / "templates" / "data.py")
+    spec = importlib.util.spec_from_file_location("data_tpl", ROOT / "src" / "weightsmith" / "codegen" / "templates" / "data.py")
     data = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(data)
     path = tmp_path / "f.safetensors"

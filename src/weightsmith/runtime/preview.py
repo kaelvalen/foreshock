@@ -12,9 +12,9 @@ import math
 from importlib import resources
 from typing import Any
 
-from weightsmith_codegen.emit import _target_fields
-from weightsmith_core import ir, validate
-from weightsmith_core.registry import expand_defaults
+from weightsmith.codegen.emit import _target_fields
+from weightsmith.core import ir, validate
+from weightsmith.core.registry import expand_defaults
 
 SAMPLES = 5  # rows shown as a table
 ROWS = 512  # enough to see the data, cheap enough to build on every request
@@ -25,7 +25,7 @@ _data_mod = None
 def _data():
     global _data_mod
     if _data_mod is None:
-        path = resources.files("weightsmith_codegen") / "templates" / "data.py"
+        path = resources.files("weightsmith.codegen") / "templates" / "data.py"
         spec = importlib.util.spec_from_file_location("weightsmith_preview_data", str(path))
         _data_mod = importlib.util.module_from_spec(spec)
         spec.loader.exec_module(_data_mod)

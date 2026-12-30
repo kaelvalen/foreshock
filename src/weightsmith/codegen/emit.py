@@ -13,10 +13,10 @@ import textwrap
 from dataclasses import dataclass, field
 from typing import Any
 
-from weightsmith_core import ir
-from weightsmith_core.registry import REGISTRY, expand_defaults
-from weightsmith_core.shapes import fmt_shape
-from weightsmith_core.validate import Analysis, analyze
+from weightsmith.core import ir
+from weightsmith.core.registry import REGISTRY, expand_defaults
+from weightsmith.core.shapes import fmt_shape
+from weightsmith.core.validate import Analysis, analyze
 
 from .blocks import BLOCKS
 

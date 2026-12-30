@@ -1,4 +1,4 @@
-// Mirror of core/weightsmith_core/nodes_more.py: the wider node catalogue.
+// Mirror of src/weightsmith/core/nodes_more.py: the wider node catalogue.
 // Parameter names in `weights` match the generated nn.Module (frozen_params masks use them).
 
 import type { Rules } from "./registry";

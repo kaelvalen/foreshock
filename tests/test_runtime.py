@@ -8,7 +8,7 @@ import pytest
 from conftest import tiny_classifier
 from fastapi.testclient import TestClient
 
-from weightsmith_runtime.server import create_app
+from weightsmith.runtime.server import create_app
 
 
 @pytest.fixture
@@ -172,7 +172,7 @@ def test_runs_without_trainscope(tmp_path):
     import subprocess
     import sys
 
-    from weightsmith_codegen.project import write_run
+    from weightsmith.codegen.project import write_run
 
     out = tmp_path / "export"
     write_run(tiny_classifier(), out)
@@ -291,7 +291,7 @@ def test_training_survives_a_trainscope_failure(tmp_path):
     import subprocess
     import sys
 
-    from weightsmith_codegen.project import write_run
+    from weightsmith.codegen.project import write_run
 
     out = tmp_path / "export"
     write_run(tiny_classifier(), out)
@@ -302,7 +302,7 @@ def test_training_survives_a_trainscope_failure(tmp_path):
 
 
 def test_other_sites_cannot_drive_the_daemon(tmp_path, monkeypatch):
-    from weightsmith_runtime.server import _host_ok
+    from weightsmith.runtime.server import _host_ok
 
     monkeypatch.setenv("WEIGHTSMITH_ALLOW_ORIGINS", "https://lab.example")
     with TestClient(create_app(tmp_path / "ws", web_dist=tmp_path / "nodist")) as c:

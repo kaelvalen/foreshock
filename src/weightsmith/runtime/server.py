@@ -24,10 +24,10 @@ from pydantic import BaseModel
 from starlette.background import BackgroundTask
 from trainscope.ui.server import make_router as make_scope_router
 
-from weightsmith_codegen import project as codegen
-from weightsmith_codegen.emit import CodegenError, compile_graph
-from weightsmith_core import diff as ir_diff
-from weightsmith_core import ir, pynode, registry, validate
+from weightsmith.codegen import project as codegen
+from weightsmith.codegen.emit import CodegenError, compile_graph
+from weightsmith.core import diff as ir_diff
+from weightsmith.core import ir, pynode, registry, validate
 
 from .jobs import JobManager, export_hf, export_zip
 from .store import Store
@@ -333,7 +333,7 @@ def create_app(root: Path | None = None, web_dist: Path | None = None, check_hos
     @app.post("/api/import/hf")
     async def import_hf(body: ImportBody):
         """Download (if needed) and convert a Hugging Face model into a new project."""
-        from weightsmith_importers.hf import ImportError_
+        from weightsmith.importers.hf import ImportError_
 
         from .importing import import_to_project
 
@@ -590,7 +590,7 @@ def create_app(root: Path | None = None, web_dist: Path | None = None, check_hos
 
     # ------------------------------------------------------------ the canvas
 
-    dist = web_dist or Path(__file__).resolve().parents[2] / "web" / "dist"
+    dist = web_dist or Path(__file__).resolve().parents[3] / "web" / "dist"
     if dist.exists():
         app.mount("/", StaticFiles(directory=dist, html=True), name="web")
 

@@ -17,7 +17,7 @@ import tempfile
 from pathlib import Path
 from typing import Any
 
-from weightsmith_codegen import project as codegen
+from weightsmith.codegen import project as codegen
 
 BUDGET = "5m"
 _MODEL_LINE = re.compile(r"\bmodel\.py:(\d+)")

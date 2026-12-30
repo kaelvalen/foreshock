@@ -69,14 +69,14 @@ pause/resume/stop/resume-from-checkpoint, ablation, export/merge, NaN classifica
 
 ## Second round: catalogue, templates, parameterised blocks
 
-- **84 node types** (`core/weightsmith_core/nodes_more.py`): Conv1d/2d/3d, ConvTranspose2d, pooling and upsampling, BatchNorm/GroupNorm/InstanceNorm, LSTM/GRU/RNN (`out` and `last` outputs), Mamba, MoE (softmax top-k Mixtral, sigmoid + shared expert Llama 4), CrossAttention, RelativePositionBias, ClassToken, PatchEmbed, sinusoidal positions, tensor ops (Transpose, Permute, Select, Slice, Chunk, Reduce, MatMul, Flatten/Unflatten…), Reparameterize and 12 losses (Contrastive with hard negatives).
+- **84 node types** (`src/weightsmith/core/nodes_more.py`): Conv1d/2d/3d, ConvTranspose2d, pooling and upsampling, BatchNorm/GroupNorm/InstanceNorm, LSTM/GRU/RNN (`out` and `last` outputs), Mamba, MoE (softmax top-k Mixtral, sigmoid + shared expert Llama 4), CrossAttention, RelativePositionBias, ClassToken, PatchEmbed, sinusoidal positions, tensor ops (Transpose, Permute, Select, Slice, Chunk, Reduce, MatMul, Flatten/Unflatten…), Reparameterize and 12 losses (Contrastive with hard negatives).
 - **Attention**: GQA, RoPE (llama3/linear scaling), NoPE + temperature, QK-norm (rms/l2), chunked attention, an extra bias input, a padding `mask` input.
 - **Parameterised subgraphs**: `"$C"`, `"$D*4"` inside a block; the instance overrides them with `args`. Inputs to a repeated block beyond the first N are passed as side inputs that stay the same on every repetition (encoder memory, a shared position bias, a padding mask). Code is generated as `class Basic(nn.Module): def __init__(self, C=64)`.
 - **Templates** (`templates.py`): 10 blocks, 17 models. All 11 models with a published count match it exactly: LeNet-5 61,706 · ResNet-18 11,689,512 · ViT-B/16 86,567,656 · BERT-base 109,482,240 · MiniLM-L12 117,653,760 · MPNet 109,486,464 · GPT-2 124,439,808 · Llama 3.2 1B 1,235,814,400 · Qwen2.5-1.5B 1,543,714,304 · Mixtral 8x7B 46,702,792,704 · Mamba-130M 129,135,360.
 
 ## Third round: pretrained weights and the adapter loop
 
-- **HF importer** (`importers/README.md`): 8 families; for each, the test reproduces transformers' output to 2e-5. The real Qwen2.5-1.5B-Instruct: the same top-1, logit correlation 0.99989 (bf16), built and loaded in 1.8 s (`skip_init`: random initialisation is skipped, adapters are initialised afterwards).
+- **HF importer** (`docs/importers.md`): 8 families; for each, the test reproduces transformers' output to 2e-5. The real Qwen2.5-1.5B-Instruct: the same top-1, logit correlation 0.99989 (bf16), built and loaded in 1.8 s (`skip_init`: random initialisation is skipped, adapters are initialised afterwards).
 - **Job `init.weights`**: initial weights; the sha256 of the content enters the run identity (not the path). Plain weights load into a model with LoRA through the `.base.` mapping; a missing tensor other than an adapter's is an error.
 - **`weights_dtype: bf16`**: frozen matrices are kept in bf16 (norms and trained parameters in fp32). 1.5B + LoRA fits in 8 GB.
 - **Data**: `sft` (chat template, loss on the answer only, `ignore_index -100`), `triplets` (B×3×T + mask). `train.shuffle: false` for ordered passes.
@@ -129,7 +129,7 @@ from fc1" on an unconnected input, "Add CrossEntropy / MSE after fc2" when there
 (initial weights, source, preview), Training (schedule, optimizer, runtime, KL and gate for
 pretrained models).
 
-**Data preview** (`POST /api/data/preview`, `runtime/weightsmith_runtime/preview.py`): builds the
+**Data preview** (`POST /api/data/preview`, `src/weightsmith/runtime/preview.py`): builds the
 first 512 rows with the run's own `data.py`; returns the fields, the per-sample shape/dtype and a
 summary of the first sample, and checks them against the graph's Inputs and loss targets
 (reshape and cast notes included). On a mismatch, "Set in1 to [32]" fits the Input to the data
@@ -140,7 +140,7 @@ click.
 **Guidance**: an actionable start card on an empty canvas, a hint line that changes with the
 selection, and a concepts + shortcuts page on `?` (or Help in the top bar).
 
-**Node catalogue 84 → 132** (`core/weightsmith_core/nodes_extra.py`, `web/src/ir/rules_extra.ts`):
+**Node catalogue 84 → 132** (`src/weightsmith/core/nodes_extra.py`, `web/src/ir/rules_extra.ts`):
 ReLU6, HardTanh, Hardsigmoid, Softsign, learned Swish and PReLU, GumbelSoftmax, Dropout2d ·
 Math (abs, exp, log, sqrt, square, sin…), Clamp, Pow, AddConst, Div, Maximum, Minimum, Einsum,
 Cumsum · Stack, Squeeze, Pad, Repeat, TopK, ArgMax, OneHot, Cast, StopGradient, Parameter
@@ -228,7 +228,7 @@ showing both side by side was confusing).
 
 ## Eighth round: recent architectures
 
-- **Nodes 134 → 155** (`core/weightsmith_core/nodes_frontier.py`, `web/src/ir/rules_frontier.ts`, classes in `codegen/weightsmith_codegen/blocks_frontier.py`): `GatedDeltaNet` (Qwen3-Next's linear layer; `decay=channel` is Kimi Delta Attention), `ShortConv` (Canon layers, the short conv of Mamba/DeltaNet), `MLAttention` (DeepSeek MLA, Hugging Face weight names, rotate-half RoPE), `DiffAttention`, `WindowAttention` (Swin, shifted windows), `NGramMemory` (DeepSeek Engram: hashed n-gram tables gated by the hidden state), `ProductKeyMemory`, `HyperExpand`/`HyperRead`/`HyperWrite` (mHC, Sinkhorn-projected stream mixing; the streams collapse with `Reduce`), `LayerNorm2d`, `FiLM`, `BitLinear` (b1.58, straight-through), `KeepTopK` (TopK SAEs), `ConvTranspose1d`/`3d`, `Spectrogram` (STFT + HTK mel filters, no torchaudio), `GAT`, `GIN`, `CTC`, `PreferenceLoss` (DPO, IPO, reference-free SimPO).
+- **Nodes 134 → 155** (`src/weightsmith/core/nodes_frontier.py`, `web/src/ir/rules_frontier.ts`, classes in `src/weightsmith/codegen/blocks_frontier.py`): `GatedDeltaNet` (Qwen3-Next's linear layer; `decay=channel` is Kimi Delta Attention), `ShortConv` (Canon layers, the short conv of Mamba/DeltaNet), `MLAttention` (DeepSeek MLA, Hugging Face weight names, rotate-half RoPE), `DiffAttention`, `WindowAttention` (Swin, shifted windows), `NGramMemory` (DeepSeek Engram: hashed n-gram tables gated by the hidden state), `ProductKeyMemory`, `HyperExpand`/`HyperRead`/`HyperWrite` (mHC, Sinkhorn-projected stream mixing; the streams collapse with `Reduce`), `LayerNorm2d`, `FiLM`, `BitLinear` (b1.58, straight-through), `KeepTopK` (TopK SAEs), `ConvTranspose1d`/`3d`, `Spectrogram` (STFT + HTK mel filters, no torchaudio), `GAT`, `GIN`, `CTC`, `PreferenceLoss` (DPO, IPO, reference-free SimPO).
 - **Attention**: `gate` (sigmoid output gate per head or channel, Qiu et al. 2025), `sinks` (gpt-oss: a zero key and value whose logit is learned, so SDPA still runs), `rotary_dim` (partial RoPE), and cross-layer wiring through ports: the optional output `kv` (keys after RoPE, values), the input `shared_kv` (reuse another layer's; `own_kv=false` drops the projections) and `v_first` (value residual, the average of this layer's values and the given ones; fixed 0.5, so no extra weights). Optional *outputs* are new: they exist only when connected, so an Attention without a `kv` edge generates the same call as before and returns one tensor.
 - **Subgraph**: recurrent depth (`repeat_train: [min, max]` drawn per training step, `repeat` at inference; needs `tie_weights`), `grad_last` (truncated backprop through the last k repeats, the rest under `no_grad`), `exit_tol` (stop at inference once a step moves the state by less than that fraction of its norm), and `capacity` (Mixture-of-Depths: a `Linear(D, 1)` router outside the block sends the top share of tokens through it; one B×T×D input and output only). Top-k over the sequence sees later tokens; causal sampling would need Raposo et al.'s predictor, not generated.
 - **MoE** `balance=bias`: DeepSeek-V3's auxiliary-loss-free balancing, a buffer bias on routing only, ±0.001 per step toward even load. **CrossEntropy** `shift`: score logits at t against the target at t + k (multi-token prediction heads).

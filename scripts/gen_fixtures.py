@@ -18,7 +18,7 @@ sys.path.insert(0, str(ROOT / "tests"))
 
 from node_cases import cases as node_cases  # noqa: E402
 
-from weightsmith_core import ir, registry, templates, validate  # noqa: E402
+from weightsmith.core import ir, registry, templates, validate  # noqa: E402
 
 OUT = ROOT / "web" / "src" / "ir"
 

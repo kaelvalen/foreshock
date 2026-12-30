@@ -5,10 +5,10 @@ import importlib.util
 import pytest
 import torch
 
-from weightsmith_codegen.emit import compile_graph
-from weightsmith_core import templates, validate
-from weightsmith_core.templates import Body
-from weightsmith_runtime.playground import cacheable, kv_cache, step
+from weightsmith.codegen.emit import compile_graph
+from weightsmith.core import templates, validate
+from weightsmith.core.templates import Body
+from weightsmith.runtime.playground import cacheable, kv_cache, step
 
 LM = {"input": "x", "logits": "o"}
 
@@ -89,7 +89,7 @@ def test_models_that_mix_positions_are_not_cached():
 
 
 def test_code_generated_before_the_cache_is_not_cached(tmp_path):
-    from weightsmith_runtime.playground import cache_ready
+    from weightsmith.runtime.playground import cache_ready
 
     mod, model = build(lm_graph({}, False, True), tmp_path, "new")
     assert cache_ready(model)
