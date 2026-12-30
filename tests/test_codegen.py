@@ -74,7 +74,7 @@ def test_disabled_node_is_identity(mnist):
     g = copy.deepcopy(mnist)
     next(n for n in g["nodes"] if n["id"] == "drop")["disabled"] = True
     src = compile_graph(g).model_py
-    assert "drop = act  # node: drop · disabled" in src
+    assert "drop = act  # node: drop, disabled" in src
     assert "self.drop" not in src
 
 

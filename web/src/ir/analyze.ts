@@ -54,6 +54,10 @@ const KEYWORDS = new Set(
   ),
 );
 
+// Shapes and field names are written into model.py as code: only a number or a name may stand there.
+const isDim = (d: unknown) => Number.isInteger(d) || (typeof d === "string" && /^[A-Za-z_][A-Za-z0-9_*]*$/.test(d));
+const isIdentifier = (v: unknown) => typeof v === "string" && /^[A-Za-z_][A-Za-z0-9_]*$/.test(v) && !KEYWORDS.has(v);
+
 export const splitRef = (ref: string): [string, string] => {
   const i = ref.lastIndexOf(".");
   return [ref.slice(0, i), ref.slice(i + 1)];
@@ -129,6 +133,8 @@ function checkParams(n: Node, issues: Issue[]): boolean {
     else if (p.kind === "bool" && typeof v !== "boolean") bad("param_type", `'${k}' must be true/false`);
     else if (p.kind === "choice" && p.choices && !p.choices.includes(v)) bad("param_value", `'${k}' must be one of ${p.choices.join(", ")}`);
     else if (p.kind === "shape" && !Array.isArray(v)) bad("param_type", `'${k}' must be a shape list`);
+    else if (p.kind === "shape" && !v.every(isDim)) bad("param_value", `'${k}' may hold only integers and names like B or T`);
+    else if (k === "target_field" && !isIdentifier(v)) bad("field", `target_field '${v}' must be a Python identifier`);
   }
   for (const k of Object.keys(params))
     if (!(k in t.params)) issues.push(issue("param_unknown", `unknown parameter '${k}'`, n.id, null, null, "warning"));
@@ -137,12 +143,15 @@ function checkParams(n: Node, issues: Issue[]): boolean {
 
 function checkAdapt(n: Node, p: Record<string, any>, issues: Issue[]) {
   const targets = linearTargetsOf(n.type, p);
+  for (const mask of n.frozen_params ?? [])
+    if (!mask.split(".").every((part) => isIdentifier(part) || /^[0-9]+$/.test(part))) issues.push(issue("param_value", `frozen_params: '${mask}' is not a parameter name`, n.id));
   (n.adapt ?? []).forEach((ad, i) => {
     const tgt = ad.target ?? adaptDefaults(ad.kind).target!;
     if (ad.kind === "lora" && !(tgt in targets)) {
       const have = Object.keys(targets).join(", ") || "none";
       issues.push(issue("adapt_target", `adapt[${i}]: LoRA target '${tgt}' not found (targets: ${have})`, n.id));
     }
+    if (ad.kind !== "lora" && tgt != null && !tgt.split(".").every(isIdentifier)) issues.push(issue("adapt_target", `adapt[${i}]: '${tgt}' is not a module name`, n.id));
     if (ad.kind === "adapter" && outFeaturesOf(n.type, p) === null)
       issues.push(issue("adapt_target", `adapt[${i}]: ${n.type} has no feature dimension for an adapter`, n.id));
     if (ad.kind === "custom" && !ad.code)
@@ -251,7 +260,7 @@ function body(
     for (const [id, n] of byId) {
       if (n.type !== "Input") continue;
       const f = expandDefaults("Input", n.params as any).field ?? "x";
-      if (typeof f !== "string" || !/^[A-Za-z_][A-Za-z0-9_]*$/.test(f) || KEYWORDS.has(f))
+      if (!isIdentifier(f))
         issues.push(issue("field", `field '${f}' must be a Python identifier`, id));
       else if (fields.has(f)) issues.push(issue("field", `field '${f}' is already bound by input '${fields.get(f)}'`, id));
       else if (byId.has(f) && f !== id) issues.push(issue("field", `field '${f}' collides with node id '${f}'`, id));

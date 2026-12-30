@@ -9,6 +9,7 @@ so the canvas can paint them in place.
 from __future__ import annotations
 
 import keyword
+import re
 from collections import defaultdict, deque
 from dataclasses import asdict, dataclass, field
 from typing import Any, Protocol
@@ -117,6 +118,16 @@ def _signature(node: ir.Node, subgraphs: dict[str, Any], python: PythonBridge) -
     return [p.name for p in t.inputs], [p.name for p in t.inputs if p.optional], [p.name for p in t.outputs]
 
 
+# Shapes and field names are written into model.py as code, so a graph from someone else must not
+# be able to put anything but a number or a name there.
+def _is_dim(d: Any) -> bool:
+    return (isinstance(d, int) and not isinstance(d, bool)) or (isinstance(d, str) and re.fullmatch(r"[A-Za-z_][A-Za-z0-9_*]*", d) is not None)
+
+
+def _is_identifier(v: Any) -> bool:
+    return isinstance(v, str) and re.fullmatch(r"[A-Za-z_][A-Za-z0-9_]*", v) is not None and not keyword.iskeyword(v)
+
+
 def _check_params(node: ir.Node, t: NodeType, a: Analysis) -> bool:
     ok = True
     params = node.get("params", {})
@@ -145,6 +156,12 @@ def _check_params(node: ir.Node, t: NodeType, a: Analysis) -> bool:
             ok = False
         elif p.kind == "shape" and not isinstance(v, list):
             a.issues.append(Issue("param_type", f"'{k}' must be a shape list", node["id"]))
+            ok = False
+        elif p.kind == "shape" and not all(_is_dim(d) for d in v):
+            a.issues.append(Issue("param_value", f"'{k}' may hold only integers and names like B or T", node["id"]))
+            ok = False
+        elif k == "target_field" and not _is_identifier(v):
+            a.issues.append(Issue("field", f"target_field '{v}' must be a Python identifier", node["id"]))
             ok = False
     for k in params:
         if k not in t.params:
@@ -211,12 +228,17 @@ def _count_params(
 
 def _check_adapt(node: ir.Node, params: dict[str, Any], t: NodeType, a: Analysis) -> None:
     targets = t.linear_targets(params)
+    for mask in node.get("frozen_params", []):
+        if not all(_is_identifier(part) or part.isdecimal() for part in mask.split(".")):
+            a.issues.append(Issue("param_value", f"frozen_params: '{mask}' is not a parameter name", node["id"]))
     for i, ad in enumerate(node.get("adapt", [])):
         kind = ad["kind"]
         tgt = ad.get("target", ir.adapt_defaults(kind).get("target"))
         if kind == "lora" and tgt not in targets:
             have = ", ".join(targets) or "none"
             a.issues.append(Issue("adapt_target", f"adapt[{i}]: LoRA target '{tgt}' not found (targets: {have})", node["id"]))
+        if kind != "lora" and tgt is not None and not all(_is_identifier(part) for part in tgt.split(".")):
+            a.issues.append(Issue("adapt_target", f"adapt[{i}]: '{tgt}' is not a module name", node["id"]))
         if kind == "adapter" and t.out_features(params) is None:
             a.issues.append(Issue("adapt_target", f"adapt[{i}]: {t.name} has no feature dimension for an adapter", node["id"]))
         if kind == "custom" and not ad.get("code"):
@@ -288,7 +310,7 @@ def _analyze_body(
             if n["type"] != "Input":
                 continue
             f = expand_defaults("Input", n.get("params", {})).get("field", "x")
-            if not isinstance(f, str) or not f.isidentifier() or keyword.iskeyword(f):
+            if not _is_identifier(f):
                 a.issues.append(Issue("field", f"field '{f}' must be a Python identifier", nid))
             elif f in fields:
                 a.issues.append(Issue("field", f"field '{f}' is already bound by input '{fields[f]}'", nid))

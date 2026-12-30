@@ -103,17 +103,17 @@ def _emit_init(e: Emitter, body: Body, subclasses: dict[str, str], ind: str) -> 
             if p["repeat"] == 1:
                 e.emit(f"{ind}self.{name} = {cls}({kw})  # node: {nid}", tag)
             elif p["tie_weights"]:
-                e.emit(f"{ind}self.{name} = {cls}({kw})  # node: {nid} · applied {p['repeat']}× with tied weights", tag)
+                e.emit(f"{ind}self.{name} = {cls}({kw})  # node: {nid}, applied {p['repeat']}× with tied weights", tag)
             else:
                 e.emit(f"{ind}self.{name} = nn.ModuleList([{cls}({kw}) for _ in range({p['repeat']})])  # node: {nid}", tag)
             if p.get("capacity", 1.0) < 1:
                 first = body.analysis.signatures[nid]["inputs"][0]
                 d = body.analysis.ports[f"{nid}.{first}"].shape[-1]
-                e.emit(f"{ind}self.{name}_router = nn.Linear({d}, 1, bias=False)  # node: {nid} · Mixture-of-Depths router", tag)
+                e.emit(f"{ind}self.{name}_router = nn.Linear({d}, 1, bias=False)  # node: {nid}, Mixture-of-Depths router", tag)
         elif t == "PythonModule":
             kwargs = ", ".join(f"{k}={literal(v)}" for k, v in (p.get("init") or {}).items())
             body.user_code[p["class_name"]] = p["code"]
-            e.emit(f"{ind}self.{name} = {p['class_name']}({kwargs})  # node: {nid} · python", tag)
+            e.emit(f"{ind}self.{name} = {p['class_name']}({kwargs})  # node: {nid}, python", tag)
         else:
             ctor, needs = module_ctor(t, p)
             body.blocks |= needs
@@ -121,16 +121,16 @@ def _emit_init(e: Emitter, body: Body, subclasses: dict[str, str], ind: str) -> 
                 continue
             e.emit(f"{ind}self.{name} = {ctor}  # node: {nid}", tag)
             if t == "Linear" and p.get("tie_to"):
-                e.emit(f"{ind}self.{name}.weight = self.{py_name(p['tie_to'])}.weight  # node: {nid} · tied to {p['tie_to']}", tag)
+                e.emit(f"{ind}self.{name}.weight = self.{py_name(p['tie_to'])}.weight  # node: {nid}, tied to {p['tie_to']}", tag)
         _emit_trainability(e, n, name, nid, tag, ind)
         _emit_adapters(e, n, p, name, nid, tag, body, ind)
 
 
 def _emit_trainability(e: Emitter, n: ir.Node, name: str, nid: str, tag: str, ind: str) -> None:
     if n.get("trainable") is False:
-        e.emit(f"{ind}self.{name}.requires_grad_(False)  # node: {nid} · frozen", tag)
+        e.emit(f"{ind}self.{name}.requires_grad_(False)  # node: {nid}, frozen", tag)
     for mask in n.get("frozen_params", []):
-        e.emit(f"{ind}self.{name}.{mask}.requires_grad_(False)  # node: {nid} · frozen_params", tag)
+        e.emit(f"{ind}self.{name}.{mask}.requires_grad_(False)  # node: {nid}, frozen_params", tag)
 
 
 def _emit_adapters(e: Emitter, n: ir.Node, p: dict[str, Any], name: str, nid: str, tag: str, body: Body, ind: str) -> None:
@@ -153,16 +153,16 @@ def _emit_adapters(e: Emitter, n: ir.Node, p: dict[str, Any], name: str, nid: st
                 args += ", freeze=False"
             if ad["init"] != "zeros_b":
                 args += f", init={literal(ad['init'])}"
-            e.emit(f"{ind}{path} = LoRALinear({path}, {args})  # node: {nid} · adapt[{i}]", tag)
+            e.emit(f"{ind}{path} = LoRALinear({path}, {args})  # node: {nid}, adapt[{i}]", tag)
         elif ad["kind"] == "adapter":
             body.blocks.add("BottleneckAdapter")
             feats = t.out_features(p)
             frz = "" if ad["freeze"] else ", freeze=False"
-            e.emit(f"{ind}{path} = BottleneckAdapter({path}, {feats}, {ad['bottleneck']}{frz})  # node: {nid} · adapt[{i}]", tag)
+            e.emit(f"{ind}{path} = BottleneckAdapter({path}, {feats}, {ad['bottleneck']}{frz})  # node: {nid}, adapt[{i}]", tag)
         elif ad["kind"] == "custom":
             cls = ad.get("class_name") or "CustomAdapter"
             body.user_code[cls] = ad["code"]
-            e.emit(f"{ind}{path} = {cls}().wrap({path})  # node: {nid} · adapt[{i}] custom", tag)
+            e.emit(f"{ind}{path} = {cls}().wrap({path})  # node: {nid}, adapt[{i}] custom", tag)
 
 
 def _emit_forward(e: Emitter, body: Body, ind: str, var_of_input: dict[str, str]) -> dict[str, str]:
@@ -192,7 +192,7 @@ def _emit_forward(e: Emitter, body: Body, ind: str, var_of_input: dict[str, str]
         note = _shape_note(body.analysis, nid, outs[0]) if len(outs) == 1 and not body.symbolic else ""
         if n.get("disabled"):
             first = args.get(sig["inputs"][0]) if sig["inputs"] else None
-            e.emit(f"{ind}{name} = {first}  # node: {nid} · disabled (ablation){note}", tag)
+            e.emit(f"{ind}{name} = {first}  # node: {nid}, disabled (ablation){note}", tag)
             var[f"{nid}.{outs[0]}"] = name
             continue
         if t == "Subgraph" and _depth_features(p):
@@ -210,19 +210,19 @@ def _emit_forward(e: Emitter, body: Body, ind: str, var_of_input: dict[str, str]
                 if p.get("inject"):
                     names = [v.strip() for v in target.split(",")]
                     x0 = [f"{n}_x0" for n in names]
-                    e.emit(f"{ind}{', '.join(x0)} = {', '.join(carried)}  # node: {nid} · the input, added back every repeat", tag)
-                    e.emit(f"{ind}for k, block in enumerate({it}):  # node: {nid} · {p['repeat']}×, input injection", tag)
+                    e.emit(f"{ind}{', '.join(x0)} = {', '.join(carried)}  # node: {nid}, the input, added back every repeat", tag)
+                    e.emit(f"{ind}for k, block in enumerate({it}):  # node: {nid}, {p['repeat']}×, input injection", tag)
                     fed = [f"{n} if k == 0 else {n} + {z}" for n, z in zip(names, x0)]
                     e.emit(f"{ind}    {target} = block({', '.join([*fed, *side])})  # node: {nid}{note}", tag)
                 else:
-                    e.emit(f"{ind}for block in {it}:  # node: {nid} · {p['repeat']}×", tag)
+                    e.emit(f"{ind}for block in {it}:  # node: {nid}, {p['repeat']}×", tag)
                     e.emit(f"{ind}    {target} = block({', '.join([target, *side])})  # node: {nid}{note}", tag)
         elif t == "PythonModule":
             call_args = ", ".join(f"{k}={v}" for k, v in args.items())
             if len(outs) == 1:
-                e.emit(f"{ind}{name} = self.{name}({call_args})  # node: {nid} · python{note}", tag)
+                e.emit(f"{ind}{name} = self.{name}({call_args})  # node: {nid}, python{note}", tag)
             else:
-                e.emit(f"{ind}{name}_out = self.{name}({call_args})  # node: {nid} · python", tag)
+                e.emit(f"{ind}{name}_out = self.{name}({call_args})  # node: {nid}, python", tag)
                 for o in outs:
                     e.emit(f"{ind}{name}_{o} = {name}_out[{o!r}]  # node: {nid}", tag)
         else:
@@ -247,12 +247,12 @@ def _emit_depth_loop(e: Emitter, p: dict[str, Any], name: str, nid: str, tag: st
     names = [v.strip() for v in target.split(",")]
     e.emit(f"{ind}{target} = {', '.join(carried)}  # node: {nid}", tag)
     if p.get("inject"):
-        e.emit(f"{ind}{', '.join(f'{v}_x0' for v in names)} = {', '.join(carried)}  # node: {nid} · the input, added back every repeat", tag)
+        e.emit(f"{ind}{', '.join(f'{v}_x0' for v in names)} = {', '.join(carried)}  # node: {nid}, the input, added back every repeat", tag)
     steps = str(p["repeat"])
     if p.get("repeat_train"):
         lo, hi = p["repeat_train"]
         steps = f"{name}_steps"
-        e.emit(f"{ind}{steps} = int(torch.randint({lo}, {hi + 1}, (), device='cpu')) if self.training else {p['repeat']}  # node: {nid} · recurrent depth", tag)
+        e.emit(f"{ind}{steps} = int(torch.randint({lo}, {hi + 1}, (), device='cpu')) if self.training else {p['repeat']}  # node: {nid}, recurrent depth", tag)
     blk = f"self.{name}" if p["tie_weights"] or p["repeat"] == 1 else f"self.{name}[k]"
     e.emit(f"{ind}for k in range({steps}):  # node: {nid}", tag)
     fed = [f"{v} if k == 0 else {v} + {v}_x0" for v in names] if p.get("inject") else names
@@ -262,12 +262,12 @@ def _emit_depth_loop(e: Emitter, p: dict[str, Any], name: str, nid: str, tag: st
         call = f"{blk}({', '.join([*fed, *side])})"
     inner = ind + "    "
     if p.get("grad_last"):
-        e.emit(f"{inner}with torch.set_grad_enabled(torch.is_grad_enabled() and k >= {steps} - {p['grad_last']}):  # node: {nid} · truncated backprop", tag)
+        e.emit(f"{inner}with torch.set_grad_enabled(torch.is_grad_enabled() and k >= {steps} - {p['grad_last']}):  # node: {nid}, truncated backprop", tag)
         inner += "    "
     e.emit(f"{inner}{name}_step = {call}  # node: {nid}{note}", tag)
     if p.get("exit_tol"):
         new, old = (f"{name}_step" if n_out == 1 else f"{name}_step[0]"), names[0]
-        e.emit(f"{ind}    if not self.training and ({new} - {old}).norm() <= {literal(p['exit_tol'])} * {old}.norm():  # node: {nid} · converged", tag)
+        e.emit(f"{ind}    if not self.training and ({new} - {old}).norm() <= {literal(p['exit_tol'])} * {old}.norm():  # node: {nid}, converged", tag)
         e.emit(f"{ind}        {target} = {name}_step", tag)
         e.emit(f"{ind}        break", tag)
     e.emit(f"{ind}    {target} = {name}_step  # node: {nid}", tag)
@@ -312,8 +312,9 @@ def compile_graph(graph: ir.Graph, analysis: Analysis | None = None, python=None
     all_blocks |= body.blocks
     user_code |= body.user_code
 
-    name = graph.get("name") or "graph"
-    e.emit(f'"""{name} — generated by Weightsmith from graph {ghash[:12]}.')
+    # the name is free text: it must not end the docstring it is written into
+    name = " ".join((graph.get("name") or "graph").split()).replace("\\", "/").replace('"', "'")
+    e.emit(f'"""{name}, generated by Weightsmith from graph {ghash[:12]}.')
     e.emit("")
     e.emit("Readable on purpose: edit it, or keep working on the canvas. Each line notes the")
     e.emit('node it came from (`# node: <id>`) and the inferred output shape."""')
