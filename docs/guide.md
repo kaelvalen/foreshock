@@ -1,0 +1,84 @@
+# Using Weightsmith
+
+Installation and a first run are in the [README](../README.md).
+
+## The stages
+
+The rail on the left follows the order of the work; every stage uses the whole screen, and the
+keys `1`–`5` switch between stages:
+
+| Stage | Contents |
+| --- | --- |
+| **Projects** | Projects, templates, import from Hugging Face |
+| **Model** (1) | Library (foldable), the canvas or the generated `model.py` (**Graph / Code**), an inspector for the selection; with nothing selected, the "Ready to train?" checklist, the project and its variants |
+| **Data** (2) | Data source and initial weights; next to them, a preview of what the model will see, checked against the Inputs |
+| **Train** (3) | Optimizer, schedule and precision settings; next to them, the checklist and Run |
+| **Runs** (4) | Every run of the project (health, first spike); the selected run's Metrics / Log, Compare for the ticked ones |
+| **Diagnose** (5) | trainscope: the active run's diagnosis; next to it, nodes sorted by how far their layers drifted, **Show on canvas** |
+
+The strip at the bottom follows the active run on every stage: status, step, loss, spikes ("why?"
+opens Diagnose), pause/stop.
+
+## The canvas
+
+- **Build by clicking**: with a node selected, clicking a library item adds it after the node, connects it and sizes it from its input; with a connection selected, it is inserted in between. Deleting does not break the chain. Issues come with one-click fix buttons.
+- With nothing selected, the right panel shows the ready-to-train checklist; missing items link to the Data or Train stage.
+- `?`: concepts and every shortcut.
+- `Cmd/Ctrl+K`: add nodes, commands (LoRA on every attention q/v, branch a variant, group into a block…)
+- `Cmd/Ctrl+Enter`: Run · `Enter`: focus the inspector · `Shift+Enter`: open the block · `Esc`: drop the selection / leave the block
+- `Cmd/Ctrl+Z` / `Shift+Cmd/Ctrl+Z`: undo/redo from the IR operation log
+- Double-clicking a Subgraph node enters it.
+- **disabled** in the inspector takes a node out for an ablation: its input passes through unchanged.
+- In the **Code** view, clicking a line selects its node.
+
+## Before a long run (goodnight)
+
+**Train → Before a long run → check** runs the job's real `train.py` under
+[goodnight](https://github.com/kaelvalen/goodnight) for at most five minutes and answers whether it is safe to leave
+alone: NaN and the node it began in, divergence at the peak learning rate and at twice that, failures at the end of an
+epoch, memory that grows. A finding that points at a line of `model.py` links to its node. The check never blocks Run,
+creates no run, and shares the GPU queue: it does not start while a run is live or queued, and runs started during it wait.
+
+## Training diagnosis (trainscope)
+
+Every run is recorded by [trainscope](../trainscope/README.md): per-layer gradient, weight and
+activation statistics, loss spikes and the signals that crossed their threshold before them
+(`runs/<id>/scope/`). The **Diagnose** stage shows the active run: loss and grad norm, a layer ×
+step heatmap, spikes, per-layer charts, MoE routing, weight drift.
+
+- Clicking a heatmap row selects the node that holds that layer; the Inspector shows the node's
+  layer charts. **paint canvas** tints nodes by how far their layers drifted; the node of the
+  trained layer that crossed 3σ first before the first spike gets a red outline.
+- **Runs** shows each run's health (stable / spiked / diverged) and its first spike step.
+  **Compare** answers "why did it blow up" for the ticked runs: the step where the curves part,
+  the setting the runs that blew up share, the nearest stable run and the fields that separate it.
+- Recording is turned off in the job: `"train": {"diagnostics": {"trainscope": false}}`. It is not
+  part of the run's identity. Cost and the reasons behind it: [`decisions.md`](decisions.md), "Fifth round".
+- For training outside Weightsmith, `trainscope ui --runs <dir>` opens the same views.
+
+## Command line
+
+The CLI takes the same path as the canvas. A `.job.json` holds a graph, its data and its training settings.
+
+```bash
+uv run weightsmith validate examples/mlp_lora.json
+uv run weightsmith compile examples/mnist_mlp.job.json -o out/   # model.py, train.py, data.py, config.yaml
+uv run weightsmith train examples/mnist_mlp.job.json --set optimizer.lr=3e-4
+uv run weightsmith runs
+uv run weightsmith diff a.json b.json
+uv run weightsmith export <run id> --merge                       # folds LoRA into the base
+uv run weightsmith export-hf <run id> -o tuned/                  # loads with from_pretrained
+uv run weightsmith export-onnx <run id> -o model.onnx            # needs: uv sync --extra onnx
+uv run weightsmith doctor                                        # Python, GPU, dependencies, workspace
+```
+
+## Where things are stored
+
+Projects, runs and imported weights live under `~/.weightsmith`. Set `WEIGHTSMITH_HOME` to use another directory.
+
+## Reaching the daemon from another machine
+
+The daemon runs training code, so it only answers browser requests from a canvas on this machine
+(any `localhost` / `127.0.0.1` port) or from its own address; a page on another site gets 403, and
+host names other than loopback or an IP are refused (DNS rebinding). To drive it from another
+origin, list it: `WEIGHTSMITH_ALLOW_ORIGINS=https://lab.example,http://10.0.0.7:5173`.
