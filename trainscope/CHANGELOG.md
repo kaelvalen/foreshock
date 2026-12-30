@@ -20,6 +20,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 - Resuming a run (`resume=True`) continues step numbering after the last recorded step; it restarted at 0 and duplicated steps.
+- A process that had just read a recording could hang forever while exiting (`trainscope report`, for example), about once in 70 runs of the test that showed it.
 
 ### Removed
 - The weight-histogram step scrubber in Layers and drag-to-zoom on the Overview charts.

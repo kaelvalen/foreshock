@@ -2,6 +2,7 @@
 
 import copy
 import datetime
+import faulthandler
 import math
 from typing import Any
 
@@ -30,6 +31,8 @@ def _worker(rank: int, init_file: str, run_dir: str) -> None:
     from trainscope import TrainScope, TrainScopeConfig
     from trainscope.io.writer import read_arrow_rows_sync
 
+    # pytest's own timeout shows only the parent, which waits for the two workers
+    faulthandler.dump_traceback_later(90, exit=True)
     dist.init_process_group(
         "gloo",
         init_method=f"file://{init_file}",
