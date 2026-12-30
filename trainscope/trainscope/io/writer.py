@@ -1,4 +1,3 @@
-import io
 import json
 import logging
 import os
@@ -199,7 +198,7 @@ def _read_ipc_stream_table(data: bytes) -> pa.Table | None:
     half (the incomplete tail must be dropped, not fail the whole read).
     """
     try:
-        reader = ipc.open_stream(io.BytesIO(data))
+        reader = ipc.open_stream(pa.BufferReader(data))
     except Exception:
         return None
     batches = []
@@ -253,7 +252,9 @@ def _read_table_bytes(data: bytes) -> pa.Table | None:
     if not data:
         return None
     try:
-        reader = ipc.open_file(io.BytesIO(data))
+        # Not io.BytesIO: Arrow reads a Python object on a background thread, and a
+        # process that exits while that thread lets go of the object never ends.
+        reader = ipc.open_file(pa.BufferReader(data))
         try:
             return reader.read_all()
         finally:
