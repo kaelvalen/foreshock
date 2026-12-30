@@ -19,6 +19,8 @@ from __future__ import annotations
 import argparse
 import asyncio
 import json
+import os
+import socket
 import sys
 from pathlib import Path
 
@@ -286,8 +288,18 @@ def cmd_serve(args) -> int:
         print(f"another weightsmith process already uses {root}; stop it first, or set WEIGHTSMITH_HOME to another directory", file=sys.stderr)
         return 1
     if args.socket:
+        # bound here, not by uvicorn, which would let every user of the machine connect (mode 0666)
+        path = Path(args.socket)
+        if path.is_socket():
+            path.unlink()
+        old = os.umask(0o177)
+        try:
+            sock = socket.socket(socket.AF_UNIX)
+            sock.bind(args.socket)
+        finally:
+            os.umask(old)
         print(f"weightsmith daemon on {args.socket}  (workspace {root})")
-        uvicorn.run(app, uds=args.socket, log_level="warning")
+        uvicorn.Server(uvicorn.Config(app, log_level="warning")).run(sockets=[sock])
         return 0
     print(f"weightsmith daemon on http://{args.host}:{args.port}  (workspace {root})")
     uvicorn.run(app, host=args.host, port=args.port, log_level="warning")

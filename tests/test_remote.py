@@ -77,7 +77,8 @@ def test_the_daemon_outlives_the_connection_and_stops_on_request(env, tmp_path):
             lines.append(line)
         url = lines[-1].split()[-1]
         assert health(int(url.rsplit(":", 1)[1]))["workspace"] == str(tmp_path / "ws")
-        assert sock.parent.stat().st_mode & 0o777 == 0o700  # other users of the machine cannot reach the socket
+        # other users of the machine cannot reach the socket
+        assert sock.parent.stat().st_mode & 0o777 == 0o700 and sock.stat().st_mode & 0o777 == 0o600
         second = subprocess.run([*cmd, "serve", "--port", str(free_port())], env=env, capture_output=True, text=True, timeout=60)
         assert second.returncode == 1 and "already uses" in second.stderr
         p.send_signal(signal.SIGTERM)
@@ -98,3 +99,9 @@ def test_the_daemon_outlives_the_connection_and_stops_on_request(env, tmp_path):
 def test_an_option_is_not_a_host():
     r = subprocess.run([sys.executable, "-m", "weightsmith.runtime.cli", "remote", "--", "-oProxyCommand=x"], capture_output=True, text=True)
     assert r.returncode == 1 and "not a host name" in r.stderr
+
+
+def test_a_path_that_ssh_would_expand_is_refused(env, tmp_path):
+    env["WEIGHTSMITH_HOME"] = str(tmp_path / "${SECRET}")
+    r = subprocess.run([sys.executable, "-m", "weightsmith.runtime.cli", "remote", "box", "--no-open"], env=env, capture_output=True, text=True, timeout=60)
+    assert r.returncode == 1 and "cannot forward" in r.stderr

@@ -57,7 +57,7 @@ function NodeViewImpl({ data, selected }: NodeProps & { data: NodeData }) {
   const firstError = issues.find((i) => i.severity === "error");
   const nodeError = !!firstError;
   const kind =
-    node.type === "Subgraph" ? `Block ${p.graph}${p.repeat > 1 ? `, ${p.repeat}×${p.tie_weights ? " tied" : ""}` : ""}` : node.type === "PythonModule" ? `Python ${p.class_name ?? ""}` : node.type;
+    node.type === "Subgraph" ? `${p.graph === "block" ? "Block" : `Block ${p.graph}`}${p.repeat > 1 ? `, ${p.repeat}×${p.tie_weights ? " tied" : ""}` : ""}` : node.type === "PythonModule" ? `Python ${p.class_name ?? ""}` : node.type;
 
   // trainscope on the canvas: tint by how far the node's layers drifted (z, 0..6), outline the spike source
   // only the active run's recording: it was computed for that run's graph

@@ -147,7 +147,7 @@ export function TopBar() {
         <img src={logoUrl} alt="Weightsmith" className="h-5 w-5 object-contain [filter:var(--logo-filter)]" />
       </button>
       <div
-        className="min-w-[180px] shrink-0 text-project leading-6 font-medium [&_input]:h-8 [&_input]:border-transparent [&_input]:px-0 [&_input:focus]:border-accent"
+        className="min-w-[180px] shrink-0 text-project leading-6 font-medium [&_input]:h-8! [&_input:not(:focus)]:border-transparent! [&_input]:px-0!"
         style={{ width: `${Math.min(36, Math.max(12, project.name.length + 1))}ch` }}
       >
         <Field value={project.name} onCommit={(v) => v && rename(v)} />

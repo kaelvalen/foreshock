@@ -757,8 +757,8 @@ def main(argv: list[str] | None = None) -> int:
                 step += 1
                 if lrf and lrf.add(lr_used, float(loss)):
                     stop_reason = "lr_find"
-                if spike:
-                    emit("spike", step=step, score=float(spike["spike_score"]))
+                if spike:  # trainscope counts from 0, and its charts and files use that number
+                    emit("spike", step=step - 1, score=float(spike["spike_score"]))
 
                 if step % log_every == 0 or step == 1 or step >= total_steps:
                     now = time.perf_counter()

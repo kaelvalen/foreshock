@@ -212,6 +212,9 @@ button.link:hover {
 .react-flow__handle.connected {
   background: var(--ink);
 }
+th {
+  font-family: var(--font-sans); /* the figures below are monospaced, their names are words */
+}
 .react-flow__edge-path {
   stroke: var(--muted);
   stroke-width: 1.25;

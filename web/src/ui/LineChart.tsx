@@ -93,10 +93,10 @@ export function LineChart({
 
   return (
     <figure className="m-0 min-w-0" data-points={points}>
-      <figcaption className="flex items-baseline justify-between text-label text-muted">
+      <figcaption className="flex flex-wrap items-baseline justify-between gap-x-3 text-label text-muted">
         <span>{title}</span>
         {series.length > 1 && (
-          <span className="flex gap-3">
+          <span className="flex flex-wrap gap-x-3">
             {series.map((s, i) => (
               <span key={s.id} className="flex items-center gap-1">
                 <svg width="16" height="6" aria-hidden>

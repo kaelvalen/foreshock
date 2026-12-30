@@ -151,7 +151,7 @@ function ImportRow() {
           Import a pretrained model
         </h2>
         <p className="m-0 text-small text-muted">
-          A Hugging Face repo id or a local model directory. Llama, Mistral, Qwen2, Mixtral, GPT-2, BERT, MPNet and Mamba open as editable graphs with their weights.
+          A Hugging Face repo id or a local model directory. Llama, Mistral, Qwen2, Qwen3, Mixtral, GPT-2, BERT, MPNet and Mamba open as editable graphs with their weights.
         </p>
       </div>
       <div className="flex flex-wrap items-center gap-2">

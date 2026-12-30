@@ -344,7 +344,7 @@ function HintBar() {
   return (
     <div className="pointer-events-none absolute bottom-2 left-2 z-10 flex flex-wrap gap-x-3 text-label text-muted" aria-live="polite">
       {parts.map((p, i) => (
-        <span key={i}>{p}</span>
+        <span key={i} className="bg-bg">{p}</span>
       ))}
     </div>
   );

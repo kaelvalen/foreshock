@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import json
 import os
+import re
 import shlex
 import signal
 import socket
@@ -96,7 +97,10 @@ def connect(host: str, local: int, open_browser: bool, package: str, wait: float
     if r.returncode != 0:
         print(r.stderr.strip(), file=sys.stderr)
         return 1
-    remote = r.stdout.strip().splitlines()[-1] + "/daemon.sock"
+    remote = (r.stdout.strip().splitlines() or [""])[-1] + "/daemon.sock"
+    if not re.fullmatch(r"/[\w./@+ -]+", remote):  # ssh expands ${VARIABLES} and splits at ":" in this argument
+        print(f"cannot forward to {remote!r}; set WEIGHTSMITH_HOME there to a path of letters, digits and ./@+-_", file=sys.stderr)
+        return 1
     local = _free_port(local)
     tunnel = _tunnel(host, local, remote)
     try:
