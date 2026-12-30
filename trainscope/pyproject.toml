@@ -94,6 +94,9 @@ artifacts = ["trainscope/ui/static/**"]
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 asyncio_mode = "auto"
+# a hung test prints where it is stuck and fails the run, instead of using up the CI job's time limit
+faulthandler_timeout = 120
+faulthandler_exit_on_timeout = true
 
 [tool.ruff]
 line-length = 100

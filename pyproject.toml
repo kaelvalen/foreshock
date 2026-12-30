@@ -62,6 +62,9 @@ goodnight = { git = "https://github.com/kaelvalen/goodnight", rev = "27f3dc2d9c0
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
+# a hung test prints where it is stuck and fails the run, instead of using up the CI job's time limit
+faulthandler_timeout = 300
+faulthandler_exit_on_timeout = true
 
 # the same rules as trainscope/pyproject.toml, which lints itself
 [tool.ruff]
