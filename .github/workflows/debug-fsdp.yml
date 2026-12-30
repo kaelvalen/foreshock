@@ -20,11 +20,24 @@ jobs:
           cache: pip
           cache-dependency-path: trainscope/pyproject.toml
       - run: pip install "./trainscope[dev]"
+      - run: sudo apt-get install -y -qq gdb >/dev/null && pip install -q py-spy
       - working-directory: trainscope
         run: |
-          end=$((SECONDS + 360)); n=0
+          end=$((SECONDS + 420)); n=0
           while [ $SECONDS -lt $end ]; do
-            pytest -q tests/test_fsdp.py > out.log 2>&1 || { echo "failed after $n"; cat out.log; exit 1; }
+            pytest -q tests/test_fsdp.py > out.log 2>&1 & t=$!
+            for i in $(seq 45); do kill -0 $t 2>/dev/null || break; sleep 1; done
+            if kill -0 $t 2>/dev/null; then
+              echo "hung after $n"
+              ps -eLo pid,ppid,tid,stat,wchan:30,etimes,args | grep -i python | cut -c1-200
+              for p in $(pgrep -f 'spawn_main|resource_tracker'); do
+                echo "=== $p"; tr '\0' ' ' < /proc/$p/cmdline; echo
+                sudo env "PATH=$PATH" py-spy dump --pid $p || true
+                sudo gdb -p $p -batch -ex "set pagination off" -ex "thread apply all bt 40" 2>/dev/null | grep -vE '^\[New|^warning' | cut -c1-220
+              done
+              exit 1
+            fi
+            wait $t || { cat out.log; exit 1; }
             n=$((n + 1))
           done
           echo "passed $n times"
