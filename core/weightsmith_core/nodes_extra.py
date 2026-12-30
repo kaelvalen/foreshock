@@ -515,4 +515,4 @@ register(NodeType("CosineEmbedding", "loss", "1 − cos(a, b): pulls paired embe
 
 
 # recent architecture pieces register themselves
-from . import nodes_frontier  # noqa: F401
+from . import nodes_frontier  # noqa: E402,F401

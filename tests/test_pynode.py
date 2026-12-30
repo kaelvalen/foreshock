@@ -1,5 +1,6 @@
 import pytest
 from conftest import load_example
+
 from weightsmith_core import pynode, validate
 
 GOOD = """

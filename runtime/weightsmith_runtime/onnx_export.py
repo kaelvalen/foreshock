@@ -17,6 +17,7 @@ from typing import Any
 
 import torch
 from torch import nn
+
 from weightsmith_codegen.emit import compile_graph
 from weightsmith_codegen.project import _load_module
 from weightsmith_core import ir, pynode, validate

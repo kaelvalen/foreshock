@@ -22,9 +22,9 @@ from pathlib import Path
 from typing import Any
 
 from weightsmith_codegen import project as codegen
+from weightsmith_codegen.emit import compile_graph
 from weightsmith_codegen.templates import data as data_template
 from weightsmith_core import ir
-from weightsmith_codegen.emit import compile_graph
 
 from . import nightcheck
 from .preview import preflight

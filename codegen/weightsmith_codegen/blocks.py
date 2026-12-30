@@ -784,6 +784,6 @@ BLOCKS = {
     "DiffusionForward": DIFFUSION_FORWARD,
 }
 
-from .blocks_frontier import FRONTIER_BLOCKS
+from .blocks_frontier import FRONTIER_BLOCKS  # noqa: E402
 
 BLOCKS.update(FRONTIER_BLOCKS)

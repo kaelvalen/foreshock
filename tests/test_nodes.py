@@ -7,8 +7,8 @@ import importlib.util
 
 import pytest
 import torch
-
 from node_cases import cases
+
 from weightsmith_codegen.emit import compile_graph
 from weightsmith_codegen.project import concrete
 from weightsmith_core import templates, validate

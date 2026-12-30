@@ -5,9 +5,11 @@ The IR is plain JSON (dicts and lists). Nothing here depends on PyTorch.
 
 from __future__ import annotations
 
+import ast as _ast
 import copy
 import hashlib
 import json
+import operator as _op
 from collections.abc import Callable
 from importlib import resources
 from pathlib import Path
@@ -151,9 +153,6 @@ def hash_obj(obj: Any) -> str:
 
 
 # ------------------------------------------------------- parametric subgraphs
-
-import ast as _ast
-import operator as _op
 
 _OPS = {_ast.Add: _op.add, _ast.Sub: _op.sub, _ast.Mult: _op.mul, _ast.FloorDiv: _op.floordiv, _ast.Div: _op.truediv,
         _ast.Mod: _op.mod, _ast.Pow: _op.pow, _ast.USub: _op.neg}

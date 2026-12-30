@@ -5,7 +5,6 @@ layer with the base frozen, and the adapter is trained on the two pairs of one f
 the KL-to-base term; the held-out divergence gate then accepts or rejects it.
 """
 
-import json
 import time
 
 import pytest

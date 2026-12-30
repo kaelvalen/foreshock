@@ -1,6 +1,6 @@
 import pytest
-
 from conftest import tiny_classifier
+
 from weightsmith_runtime.sweep import MAX_RUNS, expand
 
 

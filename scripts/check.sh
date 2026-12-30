@@ -1,9 +1,10 @@
 #!/usr/bin/env bash
-# Everything CI would run: Python tests (core, codegen snapshots, sandbox, daemon e2e),
+# Everything CI would run: lint, Python tests (core, codegen snapshots, sandbox, daemon e2e),
 # the TS mirror's cross-test against Python fixtures, typecheck and build.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 [ -d /run/opengl-driver/lib ] && export LD_LIBRARY_PATH="/run/opengl-driver/lib${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
+uv run ruff check .  # rules in pyproject.toml; trainscope/ has its own below
 # the standalone trainscope UI is built from web/ into the Python package (a wheel test checks it)
 (cd web && pnpm run build:scope >/dev/null)
 uv run pytest -q

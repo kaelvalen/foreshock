@@ -70,3 +70,15 @@ goodnight = { git = "https://github.com/kaelvalen/goodnight", rev = "27f3dc2d9c0
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
+
+# the same rules as trainscope/pyproject.toml, which lints itself
+[tool.ruff]
+line-length = 100
+target-version = "py312"
+src = ["core", "codegen", "runtime", "importers"]
+# snapshots are generated code: tests/test_codegen.py compares them byte for byte
+extend-exclude = ["tests/snapshots", "trainscope"]
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I"]
+ignore = ["E501"]

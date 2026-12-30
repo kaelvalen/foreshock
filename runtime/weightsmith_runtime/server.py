@@ -333,8 +333,9 @@ def create_app(root: Path | None = None, web_dist: Path | None = None, check_hos
     @app.post("/api/import/hf")
     async def import_hf(body: ImportBody):
         """Download (if needed) and convert a Hugging Face model into a new project."""
-        from .importing import import_to_project
         from weightsmith_importers.hf import ImportError_
+
+        from .importing import import_to_project
 
         try:
             return await asyncio.to_thread(import_to_project, store, body.source, body.dtype, body.name)

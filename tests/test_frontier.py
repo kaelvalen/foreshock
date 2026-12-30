@@ -4,11 +4,14 @@ attention, that delta-rule memories are causal, that hyper-connections start as 
 
 import importlib.util
 
+import pytest
 import torch
 import torch.nn.functional as F
 from node_cases import cases
+
 from weightsmith_codegen.blocks import BLOCKS
 from weightsmith_codegen.emit import compile_graph
+from weightsmith_codegen.project import smoke_test
 from weightsmith_core import validate
 
 CASES = dict(cases())
@@ -217,9 +220,6 @@ def _frontier_names():
 
     return [n for n, _ in frontier_cases() if not n.startswith("loss_")]  # the meta check runs without targets, so no losses
 
-
-import pytest
-from weightsmith_codegen.project import smoke_test
 
 
 @pytest.mark.parametrize("name", _frontier_names())

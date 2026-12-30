@@ -7,10 +7,10 @@ import subprocess
 import sys
 
 import torch
-from fastapi.testclient import TestClient
-
 from conftest import tiny_classifier
+from fastapi.testclient import TestClient
 from test_runtime import submit, wait
+
 from weightsmith_codegen import project
 from weightsmith_runtime.server import create_app
 

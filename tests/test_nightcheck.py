@@ -4,9 +4,9 @@ import threading
 import time
 
 import pytest
+from conftest import tiny_classifier
 from fastapi.testclient import TestClient
 
-from conftest import tiny_classifier
 from weightsmith_runtime import nightcheck
 from weightsmith_runtime.server import create_app
 

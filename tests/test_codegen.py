@@ -1,12 +1,11 @@
 import copy
 import json
 import os
-from pathlib import Path
 
 import pytest
 import torch
-
 from conftest import EXAMPLES, ROOT, load_example
+
 from weightsmith_codegen.emit import CodegenError, compile_graph
 from weightsmith_codegen.project import smoke_test, write_run
 from weightsmith_core import select
@@ -56,7 +55,7 @@ def test_bulk_lora_counts_match_meta_device(transformer, tmp_path):
 def test_lora_forward_starts_at_base(mlp_lora, tmp_path):
     out = tmp_path / "run"
     write_run({"graph": mlp_lora}, out)
-    import importlib.util, sys
+    import importlib.util
 
     spec = importlib.util.spec_from_file_location("m_lora", out / "model.py")
     mod = importlib.util.module_from_spec(spec)
@@ -91,7 +90,7 @@ def test_run_folder_is_self_contained(mnist, tmp_path):
     c = write_run({"graph": mnist, "data": {"source": "mnist"}}, out)
     assert {p.name for p in out.iterdir()} >= {"model.py", "train.py", "data.py", "config.yaml", "graph.json", "model.map.json"}
     line_map = json.loads((out / "model.map.json").read_text())
-    fc1_line = next(i for i, l in enumerate(c.model_py.splitlines(), 1) if "self.fc1 = nn.Linear" in l)
+    fc1_line = next(i for i, line in enumerate(c.model_py.splitlines(), 1) if "self.fc1 = nn.Linear" in line)
     assert line_map[str(fc1_line)] == "fc1"
     assert "weightsmith" not in (out / "model.py").read_text().split('"""', 2)[2].lower()
 
@@ -155,6 +154,7 @@ MNIST_CONFIG_HASH = "1c60f20bccaf93d9be499fd8cda88b12d651e546dca363d7f14cedf1450
 
 def test_diagnostics_not_in_run_identity():
     from conftest import tiny_classifier
+
     from weightsmith_codegen.project import job_hashes
 
     job = tiny_classifier()
@@ -201,6 +201,7 @@ def test_tokens_source_reads_windows_lazily(tmp_path):
     import importlib.util
 
     import numpy as np
+
     from weightsmith_runtime.preview import preview
 
     spec = importlib.util.spec_from_file_location("data_tpl", ROOT / "codegen" / "weightsmith_codegen" / "templates" / "data.py")
@@ -222,7 +223,8 @@ def test_tokens_source_reads_windows_lazily(tmp_path):
 
 def test_accuracy_reads_logits_from_a_port_of_a_multi_output_node(tmp_path):
     """The model names such an output node_port; validation must ask for it by that name."""
-    import subprocess, sys
+    import subprocess
+    import sys
 
     nodes = [
         {"id": "x", "type": "Input", "params": {"shape": ["B", 8]}},

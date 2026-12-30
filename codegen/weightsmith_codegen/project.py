@@ -12,6 +12,7 @@ from pathlib import Path
 from typing import Any
 
 import yaml
+
 from weightsmith_core import ir
 from weightsmith_core.registry import expand_defaults
 from weightsmith_core.shapes import is_symbol
