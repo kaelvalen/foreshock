@@ -8,6 +8,7 @@ run goes on while this machine sleeps. Projects and runs live on the remote mach
 
 from __future__ import annotations
 
+import importlib.metadata
 import json
 import os
 import re
@@ -22,6 +23,8 @@ import webbrowser
 
 from .. import __version__
 
+_RELEASE = f"https://github.com/kaelvalen/weightsmith/releases/download/v{__version__}"
+
 # Finds weightsmith on the remote machine, or lets uv fetch it, and starts the daemon in its own
 # session. Everything the daemon prints goes to a log, so a failed start can be shown.
 _DIR = """
@@ -31,7 +34,7 @@ _PREPARE = _DIR + 'mkdir -p "$dir" && chmod 700 "$dir" && cd "$dir" && pwd -P'
 _START = _DIR + """
 PATH="$HOME/.local/bin:$HOME/.cargo/bin:$PATH"
 if command -v weightsmith >/dev/null; then set -- weightsmith
-elif command -v uvx >/dev/null; then set -- uvx --from "$package" weightsmith
+elif command -v uvx >/dev/null; then set -- uvx $package weightsmith
 else echo "neither weightsmith nor uv is installed there; install uv: https://docs.astral.sh/uv/" >&2; exit 3
 fi
 detach=; if command -v setsid >/dev/null; then detach=setsid; fi
@@ -88,7 +91,15 @@ def stop(host: str) -> int:
     return r.returncode
 
 
-def connect(host: str, local: int, open_browser: bool, package: str, wait: float = 1800) -> int:
+def _uvx_args(package: str | None) -> str:
+    """What uvx installs on a machine without weightsmith: this version's release, or the package given."""
+    if package:
+        return f"--from {shlex.quote(package)}"
+    recorder = f"trainscope-{importlib.metadata.version('trainscope')}-py3-none-any.whl"
+    return f"--with {_RELEASE}/{recorder} --from {_RELEASE}/weightsmith_studio-{__version__}-py3-none-any.whl"
+
+
+def connect(host: str, local: int, open_browser: bool, package: str | None, wait: float = 1800) -> int:
     # asks for a password or a new host key now, and says at once when the host cannot be reached
     if subprocess.run(_ssh(host, "true")).returncode != 0:
         return 1
@@ -108,7 +119,7 @@ def connect(host: str, local: int, open_browser: bool, package: str, wait: float
         health = _health(local)
         if health is None:
             print(f"starting the daemon on {host}; the first time this downloads PyTorch there")
-            r = _on(host, f"package={shlex.quote(package)}\n{_START}")
+            r = _on(host, _START.replace("$package", _uvx_args(package)))
             if r.returncode != 0:
                 print(r.stderr.strip(), file=sys.stderr)
                 return 1

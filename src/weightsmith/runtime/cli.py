@@ -332,7 +332,7 @@ def main(argv: list[str] | None = None) -> int:
     p = sub.add_parser("remote", help="run the daemon on another machine over ssh")
     p.add_argument("host", help="as ssh takes it: user@machine, or a name from ~/.ssh/config")
     p.add_argument("--local-port", type=int, default=7870, help="the first port to try here")
-    p.add_argument("--package", default=f"weightsmith-studio=={__version__}", help="what uv installs there when weightsmith is missing")
+    p.add_argument("--package", help="what uv installs there when weightsmith is missing (default: this version)")
     p.add_argument("--no-open", action="store_true", help="do not open the browser")
     p.add_argument("--stop", action="store_true", help="stop the daemon there, and its run")
     p.set_defaults(fn=cmd_remote)

@@ -5,7 +5,47 @@
 
 # Weightsmith
 
-Draw a model architecture as a graph, read the PyTorch it generates, and train it on your own GPU.
+Draw a model architecture as a graph, read the PyTorch it generates, and train it on your own GPU. When the loss blows
+up, Weightsmith names the node that broke first.
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/images/diagnosis-dark.png">
+  <img src="docs/images/diagnosis-light.png" alt="The Diagnose view after a transformer's loss became NaN at step 173. It reads: norm broke first, its weights changed 1.2-fold in one update, at step 111. Give it a smaller learning rate, or clip the gradient.">
+</picture>
+
+The run above trained with SGD while the learning rate climbed towards 2. Its loss became NaN at step 173, but the last
+LayerNorm had already jumped at step 111.
+
+To measure how often the answer is right, [a benchmark](scripts/bench_diagnosis.py) breaks one node on purpose in small
+models: weights scaled up, a learning rate raised 100×, a NaN in one output. The loss failed in 152 of 192 such runs,
+and Weightsmith named the broken node in 145 of them (95%). Recording costs 4% of the step time on GPT-2 small.
+[How it works and what it gets wrong](docs/decisions.md#which-node-broke-first)
+
+## Install
+
+You need [uv](https://docs.astral.sh/uv/). Training uses an NVIDIA GPU when there is one and the CPU otherwise.
+
+```bash
+uv tool install --with https://github.com/kaelvalen/weightsmith/releases/download/v0.1.1/trainscope-1.11.0-py3-none-any.whl \
+  https://github.com/kaelvalen/weightsmith/releases/download/v0.1.1/weightsmith_studio-0.1.1-py3-none-any.whl
+weightsmith serve
+```
+
+The install downloads PyTorch, which is several gigabytes with its CUDA libraries. Then open <http://127.0.0.1:7860>, go
+to **Model** and press **Run**: a small example with its own data is already loaded. The MNIST models under **Projects**
+fetch their data by themselves; for the others you choose a source in the **Data** stage.
+
+To run from a clone you also need [pnpm](https://pnpm.io/installation) and Node 22 or later:
+
+```bash
+git clone https://github.com/kaelvalen/weightsmith
+cd weightsmith
+scripts/dev.sh serve
+```
+
+In a clone, put `uv run` in front of the `weightsmith` commands below.
+
+## Build the model on a canvas
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/images/canvas-dark.png">
@@ -15,28 +55,6 @@ Draw a model architecture as a graph, read the PyTorch it generates, and train i
 Shapes are inferred on every connection as you build, so a mismatch shows up on the canvas before anything runs. The
 library has 179 node types and 22 complete models, from LeNet-5 to Mixtral 8×7B. Where a parameter count has been
 published for one of them (11 models), the graph matches it exactly.
-
-## Install
-
-You need [uv](https://docs.astral.sh/uv/), [pnpm](https://pnpm.io/installation) and Node 22 or later. Training uses an
-NVIDIA GPU when there is one and the CPU otherwise.
-
-```bash
-git clone https://github.com/kaelvalen/weightsmith
-cd weightsmith
-scripts/dev.sh serve
-```
-
-The first start downloads PyTorch and builds the canvas. Then open <http://127.0.0.1:7860>, go to **Model** and press
-**Run**: a small example with its own data is already loaded. The models under **Projects** need a data source, which
-you choose in the **Data** stage.
-
-To try it without the canvas, train a small transformer that learns to reverse a sequence (its data is generated, so
-there is nothing to download):
-
-```bash
-uv run weightsmith train examples/transformer_reverse.job.json
-```
 
 ## The code is yours to read
 
@@ -50,26 +68,29 @@ a line selects that node. `weightsmith compile` writes the model, training scrip
 
 If a layer you need is not in the library, write it as a Python node.
 
-## When the loss spikes
+## Compare runs over seeds
 
-Every run records gradient, weight and activation statistics per layer. After a spike, the nodes are tinted by how far
-their layers drifted from normal, and the one that crossed the threshold first is outlined. Tick several runs and
-**Compare** shows the step where their curves part and the setting that separates the ones that blew up.
+A sweep can repeat each setup over several seeds. **Compare** then shows the mean and spread of every setup and calls one
+better only when the difference is larger than the seeds alone explain. For runs that blew up, it shows the step where
+their curves part and the setting they share.
 
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="docs/images/diagnosis-dark.png">
-  <img src="docs/images/diagnosis-light.png" alt="The same model after a run at learning rate 3e-2 without gradient clipping: drifted nodes are red and the encoder block is outlined as the first to cross">
-</picture>
+The recorder behind the diagnosis is [trainscope](trainscope/README.md), which also works in your own training loop:
+`pip install trainscope`. Before you leave a run overnight, the **Train** stage can try the job for up to five minutes
+with [goodnight](https://github.com/kaelvalen/goodnight), looking for NaNs, divergence and growing memory.
 
-The recorder is [trainscope](trainscope/README.md), which also works in your own training loop: `pip install trainscope`.
+## Train on another machine
 
-Before you leave a run overnight, the **Train** stage can try the job for up to five minutes with
-[goodnight](https://github.com/kaelvalen/goodnight), looking for NaNs, divergence and growing memory.
+```bash
+weightsmith remote user@gpu-box
+```
+
+This starts Weightsmith on a machine you reach over SSH and opens its canvas in your browser here. Runs go on when the
+connection closes. [Details](docs/guide.md#training-on-another-machine)
 
 ## Fine-tune a pretrained model
 
 ```bash
-uv run weightsmith import Qwen/Qwen2.5-1.5B-Instruct
+weightsmith import Qwen/Qwen2.5-1.5B-Instruct
 ```
 
 The model opens as a project with its real weights. Add LoRA, press Run, and compare answers with and without the
@@ -79,10 +100,11 @@ and Mamba checkpoints import, and all but Mixtral and GPT-2 can be exported back
 
 ## Limits
 
-Weightsmith is at 0.1.0 and runs from a clone; it is not on PyPI. It is built for one person on one machine: the daemon
-executes training code and answers only local browsers unless you
-[allow another origin](docs/guide.md#reaching-the-daemon-from-another-machine). Mamba and mixture-of-experts layers run
-without fused CUDA kernels.
+Weightsmith is built for one person. The daemon runs training code and has no password: it answers only the browser on
+the same machine unless you [allow another origin](docs/guide.md#reaching-the-daemon-from-another-machine), and on a
+machine shared with others `weightsmith remote` is the safe way to run it, because its socket is private to you. On
+Windows, PyPI's PyTorch has no GPU support, and Weightsmith has been tested only on Linux. Mamba and mixture-of-experts
+layers run without fused CUDA kernels.
 
 ## Documentation
 

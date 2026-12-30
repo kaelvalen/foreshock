@@ -267,6 +267,7 @@ showing both side by side was confusing).
 ## Package
 
 - `weightsmith` on PyPI belongs to another project, so the package is `weightsmith-studio`. The import and the command stay `weightsmith`; a second command called `weightsmith-studio` makes `uvx weightsmith-studio serve` work.
+- The wheels are attached to each GitHub release, and `weightsmith remote` installs from there, so neither depends on PyPI.
 - `scripts/build_wheel.sh` builds the canvas into the wheel and fails if it is missing. A clone keeps serving `web/dist`.
 
 ## goodnight before a long run

@@ -77,19 +77,19 @@ step heatmap, spikes, per-layer charts, MoE routing, weight drift.
 
 ## Command line
 
-The CLI takes the same path as the canvas. A `.job.json` holds a graph, its data and its training settings.
+The CLI takes the same path as the canvas. In a clone, put `uv run` in front; the examples are in the repository. A `.job.json` holds a graph, its data and its training settings.
 
 ```bash
-uv run weightsmith validate examples/mlp_lora.json
-uv run weightsmith compile examples/mnist_mlp.job.json -o out/   # model.py, train.py, data.py, config.yaml
-uv run weightsmith train examples/mnist_mlp.job.json --set optimizer.lr=3e-4
-uv run weightsmith runs
-uv run weightsmith why <run id>                                  # which node broke first
-uv run weightsmith diff a.json b.json
-uv run weightsmith export <run id> --merge                       # folds LoRA into the base
-uv run weightsmith export-hf <run id> -o tuned/                  # loads with from_pretrained
-uv run weightsmith export-onnx <run id> -o model.onnx            # needs: uv sync --extra onnx
-uv run weightsmith doctor                                        # Python, GPU, dependencies, workspace
+weightsmith validate examples/mlp_lora.json
+weightsmith compile examples/mnist_mlp.job.json -o out/   # model.py, train.py, data.py, config.yaml
+weightsmith train examples/mnist_mlp.job.json --set optimizer.lr=3e-4
+weightsmith runs
+weightsmith why <run id>                                  # which node broke first
+weightsmith diff a.json b.json
+weightsmith export <run id> --merge                       # folds LoRA into the base
+weightsmith export-hf <run id> -o tuned/                  # loads with from_pretrained
+weightsmith export-onnx <run id> -o model.onnx            # needs the onnx extra: weightsmith-studio[onnx]
+weightsmith doctor                                        # Python, GPU, dependencies, workspace
 ```
 
 ## Where things are stored

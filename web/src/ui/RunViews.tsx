@@ -668,7 +668,7 @@ function NodeHeatPanel() {
     return sa - sb;
   });
   const chosen = selection.length === 1 ? selection[0] : null;
-  const fmtZ = (v: number) => (v >= 1000 ? v.toFixed(0) : v.toFixed(1));
+  const fmtZ = (v: number) => (v >= 1e5 ? v.toExponential(1) : v >= 1000 ? v.toFixed(0) : v.toFixed(1));
   const show = () => {
     setDiag({ paint: true });
     setView("model");

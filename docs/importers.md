@@ -1,7 +1,7 @@
 # Importing from Hugging Face
 
 ```bash
-uv run weightsmith import Qwen/Qwen2.5-1.5B-Instruct          # repo id or a local directory
+weightsmith import Qwen/Qwen2.5-1.5B-Instruct          # repo id or a local directory
 ```
 
 or **Projects → Import a pretrained model** in the canvas. The model becomes a project: its
@@ -27,7 +27,7 @@ correlation 0.99989 in bf16, greedy answer "Paris." to "What is the capital of F
 ## Back to Hugging Face
 
 ```bash
-uv run weightsmith export-hf <run id> -o ./tuned      # or Runs → Export to HF
+weightsmith export-hf <run id> -o ./tuned      # or Runs > Export to HF
 ```
 
 writes `model.safetensors` + the source's `config.json` and tokenizer files, LoRA folded into
