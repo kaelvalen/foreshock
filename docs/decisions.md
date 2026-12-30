@@ -1,7 +1,7 @@
 # Decisions, additions and limits
 
-Answers to the plan's "Open decisions", what was added because the plan was missing it, and
-what was left out on purpose.
+What was decided while building Weightsmith, with measurements, and what was left out on purpose.
+"The plan" is the original project plan of October 2026, which is in the git history (`docs/plan.md` at `v0.1.0`).
 
 ## Open decisions
 
@@ -9,7 +9,7 @@ what was left out on purpose.
 | --- | --- | --- |
 | F4 or F5 first? | **F4.** F4 is implemented, F5 is outside the MVP | The core of the differentiation is in F4 and it is much cheaper (the suggested order) |
 | Project name | **Weightsmith** (the repo directory's name) | To change it: `pyproject.toml`, `web/package.json`, the CLI name |
-| Licence / open source | **Left open**, no LICENSE file | A business-model decision; yours to make |
+| Licence / open source | **MIT**, since 0.1.0 | The same licence as trainscope |
 | Target hardware | **RTX 5060 Laptop, 8 GB** (this machine) | Defaults: `precision: bf16` autocast, `batch_size: 64`. Suggestions on OOM: halve the batch, gradient checkpointing, LoRA/freeze |
 
 ## Added to the plan
@@ -161,7 +161,6 @@ denoiser · MNIST; two MobileNetV2 inverted residual blocks. Both learn on MNIST
 Every run is recorded with trainscope (`train.diagnostics`, on by default, profile `weightsmith`:
 `minimal` + every layer). The field does not enter the run identity. The recording lives under
 `runs/<id>/scope/`; `module_map.json` turns the first segment of a layer name into a node id.
-Design and plan: [`docs/design/2026-11-21-trainscope-merge.md`](design/2026-11-21-trainscope-merge.md).
 
 **Cost (RTX 5060 Laptop, measured, median of 3 repeats, interleaved A/B).** trainscope has a fixed
 per-step cost (~0.5–4 ms: layer metrics, Arrow writes, PELT when there is a spike), so the ratio
@@ -186,8 +185,7 @@ published to PyPI from this repo with `trainscope-v*` tags, the first release 1.
 became a run-keyed router (`make_router`), which the daemon serves under `/api/scope`. Its UI was
 rewritten in TS under `web/src/scope/`; the same code is the Diagnose tab and the standalone
 `trainscope ui` that goes into the wheel via `pnpm run build:scope`. Charts are uPlot (a single
-library), colours are the `index.css` tokens. Implementation plan:
-[`docs/design/2026-11-21-trainscope-merge-plan.md`](design/2026-11-21-trainscope-merge-plan.md).
+library), colours are the `index.css` tokens.
 
 Added to trainscope (backward compatible): `TrainScope(model_config=...)` (the run config that
 comparison diffs; Weightsmith writes the job's train settings, graph hash and data source), the
