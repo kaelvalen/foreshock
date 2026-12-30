@@ -233,3 +233,14 @@ class SysAware(nn.Module):
     finally:
         safe_bridge.close()
         unsafe_bridge.close()
+
+
+def test_python_nodes_are_read_without_passing_a_bridge(tmp_path):
+    """The budget, exports and data checks analyse graphs too: a bridge someone forgot must not make a valid graph invalid."""
+    from weightsmith_codegen import project
+
+    graph = load_example("python_node_memory")
+    a = validate.analyze(graph)
+    assert a.ok and a.totals.known, a.errors
+    est = project.estimate({"graph": graph}, tmp_path / "est")
+    assert est["ok"] or "CodegenError" not in est["error"], est

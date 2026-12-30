@@ -238,6 +238,27 @@ showing both side by side was confusing).
 - **Templates**: Gated DeltaNet layer, the Qwen3-Next group (3 DeltaNet + 1 gated attention with partial RoPE), an mHC layer, and the Recurrent-depth LM (2 prelude, a core looped 4–16 times with gradients through the last 8, 2 coda) and Hybrid DeltaNet LM models.
 - Shortcuts: `GatedDeltaNet` steps through tokens in Python (O(T) iterations; a chunked WY form or the fla kernels are the upgrade); `NGramMemory` has no tokenizer canonicalisation or host offloading. New defaults on Attention, CrossEntropy, MoE and Subgraph change those graphs' hashes once, as in the seventh round.
 
+## goodnight before a long run
+
+- goodnight is a dependency pinned to a commit of its repository, not a workspace member like trainscope: Weightsmith only runs its command and reads its JSON report. PyPI's 0.1.0 can name uninitialised memory as the origin of a NaN; go back to PyPI at its next release.
+- The check compiles the job into a temporary folder with trainscope and the node profiler off. trainscope writes through Arrow, which goodnight's file protection cannot redirect, so goodnight would call the whole check void.
+- `train.py` stops at a NaN loss, except under goodnight (`GOODNIGHT_PROBE`): the early exit read as "SystemExit: exit code 2" and hid the node where the NaN began.
+- "Code that never ran" is shown only for `model.py`. In `train.py` it lists the template's options this job does not use.
+
+## Python nodes are always read
+
+`analyze(graph)` uses the process's shared sandbox when no bridge is passed. It used to invent the ports of Python nodes
+instead, so every caller that forgot the bridge (the budget, merged and ONNX exports, the data checks, project cards)
+called a valid graph broken. The daemon uses the same shared sandbox. A Python node's time limit starts once its worker
+has imported torch; on a busy machine that import alone could use it up.
+
+## Checkpoints by the clock
+
+- A run saves a checkpoint every 15 minutes unless `train.checkpoint.every_steps` is set; `every_minutes` changes the interval and `0` turns it off. The default lives in `train.py`, not in the job's defaults, so existing run identities stay the same.
+- A checkpoint holds the EMA weights too: a resumed run ends with the same weights as one that never stopped.
+- A periodic save that fails (a full disk) is logged and training goes on; the older checkpoints stay.
+- Running a job again whose process was killed or ran out of memory resumes it from its last checkpoint. It used to delete the run.
+
 ## Tests
 
 `scripts/check.sh`: Python (core, codegen snapshots, a real CPU forward of all 155 nodes, template counts, importer equivalence, the adapter loop, daemon end to end), the TS mirror's cross-test, typecheck, build and, when Chrome is available, the browser scenarios (`scripts/e2e.sh`, `web/e2e/`).

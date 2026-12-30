@@ -26,6 +26,7 @@ from weightsmith_codegen.templates import data as data_template
 from weightsmith_core import ir
 from weightsmith_codegen.emit import compile_graph
 
+from . import nightcheck
 from .preview import preflight
 from .store import Store, run_id
 
@@ -83,6 +84,7 @@ class JobManager:
         self.status_subs: set[asyncio.Queue] = set()
         self._kick = asyncio.Event()
         self._loop_task: asyncio.Task | None = None
+        self._check: asyncio.Task | None = None  # goodnight; it uses the GPU like a run, so runs wait for it
         self._files: dict[str, Any] = {}
         self.last_state: dict[str, str] = {}  # last status event per run
 
@@ -93,6 +95,7 @@ class JobManager:
         self._loop_task = asyncio.create_task(self._scheduler())
 
     async def shutdown(self) -> None:
+        await self.stop_check()
         for rid, live in list(self.live.items()):
             with contextlib.suppress(Exception):
                 await self._send(rid, "stop")
@@ -120,7 +123,9 @@ class JobManager:
         if existing and not rerun:
             if existing["status"] in LIVE or existing["status"] in ("completed", "rejected"):
                 return {**existing, "existing": True}
-            if existing["status"] in ("stopped", "interrupted") and self.store.latest_checkpoint(rid):
+            # a killed or out-of-memory process says nothing against its checkpoints; other failures would repeat
+            died = existing["status"] == "failed" and (existing.get("error") or {}).get("class") in ("crash", "oom")
+            if (died or existing["status"] in ("stopped", "interrupted")) and self.store.latest_checkpoint(rid):
                 await self.control(rid, "resume")
                 return {**self.store.get_run(rid), "existing": True}  # type: ignore[dict-item]
         if existing:
@@ -151,6 +156,30 @@ class JobManager:
         self.queue.append((rid, None))
         self._kick.set()
         return self.store.get_run(rid) or rec
+
+    # ------------------------------------------------------------------- check
+
+    async def check(self, job: dict[str, Any], steps: int | None = None) -> dict[str, Any]:
+        """goodnight's verdict on a job, without creating a run. A second check replaces the first."""
+        if self.live or self.queue:
+            raise RuntimeError("a run is training or queued; check once it has finished")
+        await self.stop_check()
+        task = self._check = asyncio.create_task(nightcheck.run(job, steps, child_env(), self.python))
+        try:
+            return await task
+        except asyncio.CancelledError:
+            if not task.cancelled():
+                raise
+            return {"verdict": "stopped", "error": None, "findings": [], "eta_s": None}
+        finally:
+            if self._check is task:
+                self._check = None
+            self._kick.set()
+
+    async def stop_check(self) -> None:
+        if self._check:
+            self._check.cancel()
+            await asyncio.wait([self._check])
 
     # ----------------------------------------------------------------- control
 
@@ -198,7 +227,7 @@ class JobManager:
         while True:
             await self._kick.wait()
             self._kick.clear()
-            while self.queue and not self.live:
+            while self.queue and not self.live and not self._check:
                 rid, ckpt = self.queue.popleft()
                 try:
                     await self._launch(rid, ckpt)

@@ -2,6 +2,9 @@
 name = "weightsmith"
 version = "0.1.0"
 description = "Visual ML architecture editor: graph IR → readable PyTorch → local training → run comparison"
+readme = "README.md"
+license = "MIT"
+license-files = ["LICENSE"]
 requires-python = ">=3.12"
 dependencies = [
   "torch>=2.8",
@@ -12,12 +15,16 @@ dependencies = [
   "jsonschema>=4.23",
   "pyarrow>=17",
   "trainscope",
+  "goodnight",
 ]
 
 [project.optional-dependencies]
 data = ["pandas>=2.2", "pillow>=10", "datasets>=3.0"]
 hf = ["safetensors>=0.4", "huggingface_hub>=0.25", "tokenizers>=0.20", "transformers>=4.45"]
 onnx = ["onnx>=1.16", "onnxscript>=0.2", "onnxruntime>=1.18"]
+
+[project.urls]
+Repository = "https://github.com/kaelvalen/weightsmith"
 
 [project.scripts]
 weightsmith = "weightsmith_runtime.cli:main"
@@ -58,6 +65,8 @@ torch = [
   { index = "pytorch-cu128", marker = "sys_platform == 'linux' or sys_platform == 'win32'" },
 ]
 trainscope = { workspace = true }
+# past 0.1.0 on PyPI: its NaN origin could be uninitialised memory
+goodnight = { git = "https://github.com/kaelvalen/goodnight", rev = "27f3dc2d9c0ef6ffd0ef32f97f5b3fbd230439c8" }
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

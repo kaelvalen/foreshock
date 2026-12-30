@@ -374,13 +374,14 @@ def jeffreys(pa: torch.Tensor, pb: torch.Tensor) -> float:
     return float((b * (b / a).log()).sum() + (a * (a / b).log()).sum())
 
 
-def save_checkpoint(path: Path, model, opt, sched, scaler, step: int, epoch: int, batch_in_epoch: int, cfg: dict) -> None:
+def save_checkpoint(path: Path, model, opt, sched, scaler, ema, step: int, epoch: int, batch_in_epoch: int, cfg: dict) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
     state = {
         "model": model.state_dict(),
         "optimizer": opt.state_dict(),
         "scheduler": sched.state_dict(),
         "scaler": scaler.state_dict() if scaler is not None else None,
+        "ema": ema.state_dict() if ema is not None else None,
         "rng": {
             "python": random.getstate(),
             "numpy": np.random.get_state(),
@@ -393,7 +394,11 @@ def save_checkpoint(path: Path, model, opt, sched, scaler, step: int, epoch: int
         "job_hash": cfg.get("job_hash"),
     }
     tmp = path.with_suffix(".tmp")
-    torch.save(state, tmp)
+    try:
+        torch.save(state, tmp)
+    except BaseException:  # a full disk: no half-written file, and the older checkpoints stay
+        tmp.unlink(missing_ok=True)
+        raise
     tmp.replace(path)
     adapters = adapter_state(model)
     if adapters:
@@ -407,13 +412,15 @@ def save_checkpoint(path: Path, model, opt, sched, scaler, step: int, epoch: int
     emit("checkpoint", step=step, path=str(path.relative_to(HERE)) if path.is_relative_to(HERE) else str(path))
 
 
-def load_checkpoint(path: Path, model, opt, sched, scaler) -> tuple[int, int, int]:
+def load_checkpoint(path: Path, model, opt, sched, scaler, ema) -> tuple[int, int, int]:
     state = torch.load(path, map_location="cpu", weights_only=False)
     model.load_state_dict(state["model"])
     opt.load_state_dict(state["optimizer"])
     sched.load_state_dict(state["scheduler"])
     if scaler is not None and state.get("scaler"):
         scaler.load_state_dict(state["scaler"])
+    if ema is not None and state.get("ema"):  # without one, the average starts over from the loaded weights
+        ema.load_state_dict(state["ema"])
     rng = state["rng"]
     random.setstate(rng["python"])
     np.random.set_state(rng["numpy"])
@@ -578,9 +585,17 @@ def main(argv: list[str] | None = None) -> int:
     opt = make_optimizer(model, tc.get("optimizer", {}))
     sched = make_scheduler(opt, tc.get("scheduler", {}), total_steps)
 
+    raw_model = getattr(model, "_orig_mod", model)
+    ema = None
+    if tc.get("ema"):
+        from torch.optim.swa_utils import AveragedModel, get_ema_multi_avg_fn
+
+        ema = AveragedModel(raw_model, multi_avg_fn=get_ema_multi_avg_fn(float(tc["ema"])), use_buffers=True)
+        log(f"ema: decay {tc['ema']}, evaluated and saved in place of the raw weights")
+
     step, start_epoch, skip = 0, 0, 0
     if args.resume:
-        step, start_epoch, skip = load_checkpoint(Path(args.resume), model, opt, sched, scaler)
+        step, start_epoch, skip = load_checkpoint(Path(args.resume), model, opt, sched, scaler, ema)
         log(f"resumed from {args.resume} at step {step}")
 
     dc = tc.get("diagnostics") or {}
@@ -607,17 +622,15 @@ def main(argv: list[str] | None = None) -> int:
 
     log_every = tc.get("log_every", 10)
     eval_every = tc.get("eval_every")
-    ckpt_every = tc.get("checkpoint", {}).get("every_steps")
+    cc = tc.get("checkpoint") or {}
+    ckpt_every = cc.get("every_steps")
+    # by the clock unless steps are given, so a long run always leaves something to resume; 0 turns it off.
+    # The default lives here, not in the job: there it would change the identity of every existing run.
+    ckpt_minutes = cc.get("every_minutes")
+    if ckpt_minutes is None:
+        ckpt_minutes = 0 if ckpt_every else 15
     clip = tc.get("grad_clip")
     metrics_cfg = cfg.get("metrics", {})
-    raw_model = getattr(model, "_orig_mod", model)
-    ema = None
-    if tc.get("ema"):
-        from torch.optim.swa_utils import AveragedModel, get_ema_multi_avg_fn
-
-        # shortcut: the average is not in checkpoints, a resumed run restarts it; save it there if resumes matter
-        ema = AveragedModel(raw_model, multi_avg_fn=get_ema_multi_avg_fn(float(tc["ema"])), use_buffers=True)
-        log(f"ema: decay {tc['ema']}, evaluated and saved in place of the raw weights")
     es = tc.get("early_stop") or {}
     best_val, best_step, bad_evals = math.inf, None, 0
     lrf = LRFind() if tc.get("scheduler", {}).get("name") == "lr_find" else None
@@ -639,6 +652,11 @@ def main(argv: list[str] | None = None) -> int:
     model.train()
     t_last, samples = time.perf_counter(), 0
     state, epoch, i, last_eval = "completed", start_epoch, 0, None
+
+    def save(batch_in_epoch: int) -> None:
+        save_checkpoint(ckpt_dir / f"step_{step}.pt", model, opt, sched, scaler, ema, step, epoch, batch_in_epoch, cfg)
+
+    saved_at = time.monotonic()
     try:
         for epoch in range(start_epoch, epochs if not tc.get("max_steps") else 10**9):
             g = torch.Generator().manual_seed(tc.get("seed", 0) + epoch)  # same order on resume
@@ -653,12 +671,12 @@ def main(argv: list[str] | None = None) -> int:
                 # commands only at a step boundary: a checkpoint never holds half-accumulated gradients
                 for cmd in (control.poll() if micro == 0 else ()):
                     if cmd == "checkpoint":
-                        save_checkpoint(ckpt_dir / f"step_{step}.pt", model, opt, sched, scaler, step, epoch, i, cfg)
+                        save(i)
                     elif cmd == "pause":
                         emit("status", state="paused", step=step)
                         while (c := control.wait()) not in ("resume", "stop"):
                             if c == "checkpoint":
-                                save_checkpoint(ckpt_dir / f"step_{step}.pt", model, opt, sched, scaler, step, epoch, i, cfg)
+                                save(i)
                         if c == "stop":
                             raise KeyboardInterrupt
                         emit("status", state="running", step=step, total_steps=total_steps)
@@ -685,7 +703,8 @@ def main(argv: list[str] | None = None) -> int:
                 if not torch.isfinite(loss) and lrf:  # the range test drives lr up until it blows up: that is its end
                     stop_reason = "lr_find"
                     break
-                if not torch.isfinite(loss):
+                # under goodnight the step goes on: it looks for where the NaN began, and an early exit would hide it
+                if not torch.isfinite(loss) and "GOODNIGHT_PROBE" not in os.environ:
                     emit("error", **{"class": "nan", "message": f"loss is {loss.item()} at step {step}", "step": step,
                                      "suggestions": ["lower lr", "enable grad_clip", "use precision f32 or bf16"]})
                     state = "failed"
@@ -768,8 +787,12 @@ def main(argv: list[str] | None = None) -> int:
                             if bad_evals >= es.get("patience", 5):
                                 log(f"early stop at step {step}: val_loss has not improved for {bad_evals} evals (best {best_val:.4g} at step {best_step})")
                                 stop_reason = "early_stop"
-                if ckpt_every and step % ckpt_every == 0:
-                    save_checkpoint(ckpt_dir / f"step_{step}.pt", model, opt, sched, scaler, step, epoch, i + 1, cfg)
+                if (ckpt_every and step % ckpt_every == 0) or (ckpt_minutes and time.monotonic() - saved_at >= ckpt_minutes * 60):
+                    try:
+                        save(i + 1)
+                    except (OSError, RuntimeError) as exc:  # a full disk must not end a training that is fine
+                        log(f"checkpoint: not saved at step {step} ({type(exc).__name__}: {exc})")
+                    saved_at = time.monotonic()
                 if step >= total_steps or stop_reason:
                     break
             skip = 0
@@ -777,7 +800,7 @@ def main(argv: list[str] | None = None) -> int:
                 break
     except KeyboardInterrupt:
         state = "stopped"
-        save_checkpoint(ckpt_dir / f"step_{step}.pt", model, opt, sched, scaler, step, epoch, i, cfg)
+        save(i)
     except Exception as exc:  # classified for the canvas
         info = classify(exc)
         info["node"] = node_for_traceback(exc.__traceback__)

@@ -3,7 +3,7 @@
 // and after in the operation log. Undo/redo replays that log, never canvas state.
 
 import { create } from "zustand";
-import { ApiError, Health, RunEvent, RunRecord, api, streamRun, streamStatus } from "../api/client";
+import { ApiError, Health, NightCheck, RunEvent, RunRecord, api, streamRun, streamStatus } from "../api/client";
 import { Analysis, analyze } from "../ir/analyze";
 import examples from "../ir/examples.json";
 import { Clip, copySelection, ensureLayout, pasteClip } from "../ir/ops";
@@ -86,6 +86,8 @@ interface State {
   };
   /** the active run's node profile painted on the canvas (share of step time per node) */
   profPaint: boolean;
+  /** goodnight per job (nightKey): "busy" while it probes; an edited job has no entry, so its check is due again */
+  night: Record<string, NightCheck | "busy">;
   palette: boolean;
   notice: { text: string; error?: boolean } | null;
   inspectorFocus: number;
@@ -133,6 +135,8 @@ interface State {
   validateRemote: () => Promise<void>;
   /** train the current variant; a train override and a name make side runs (the lr finder) */
   run: (opts?: { train?: any; name?: string }) => Promise<void>;
+  /** a few minutes of goodnight on the current job; steps: the full run's length, when known */
+  checkNight: (steps?: number) => Promise<void>;
   refreshRuns: () => Promise<void>;
   watchRun: (id: string) => void;
   toggleCompare: (id: string) => void;
@@ -153,6 +157,9 @@ function projectFromExample(i: number): Project {
 }
 
 const graphKey = (g: Graph) => JSON.stringify({ ...g, layout: undefined, name: undefined });
+
+/** What goodnight's answer depends on: the graph without its layout, and the job. */
+export const nightKey = (s: State) => graphKey(s.graph()) + JSON.stringify(s.job());
 
 let saveTimer: number | undefined;
 let validateTimer: number | undefined;
@@ -207,6 +214,7 @@ export const useStore = create<State>((set, get) => {
     modelView: "graph",
     diag: { run: null, paint: false, heat: {}, drift: {}, source: null, layers: {} },
     profPaint: false,
+    night: {},
     palette: false,
     notice: null,
     inspectorFocus: 0,
@@ -498,6 +506,20 @@ export const useStore = create<State>((set, get) => {
         const msg = e instanceof ApiError ? e.message : "daemon unreachable — start it with `weightsmith serve`";
         get().notify(msg, true);
       }
+    },
+
+    checkNight: async (steps) => {
+      const key = nightKey(get());
+      const job = get().job();
+      set({ night: { ...get().night, [key]: "busy" } });
+      let done: NightCheck | undefined;
+      try {
+        done = await api.goodnight({ graph: get().graph(), data: job.data, train: job.train, init: job.init ?? {}, steps });
+      } catch (e) {
+        get().notify(e instanceof ApiError ? e.message : "daemon unreachable — start it with `weightsmith serve`", true);
+      }
+      const { [key]: _, ...rest } = get().night;
+      set({ night: done && done.verdict !== "stopped" ? { ...rest, [key]: done } : rest });
     },
 
     refreshRuns: async () => {

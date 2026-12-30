@@ -1,9 +1,9 @@
 import { useEffect, useState } from "react";
 import { Select } from "./Select";
-import { api, type Budget, type DataPreview } from "../api/client";
+import { api, type Budget, type DataPreview, type NightCheck } from "../api/client";
 import { TYPES } from "../ir/registry";
 import { reshapeInput } from "../ir/smart";
-import { useAnalysis, useIssues, useStore } from "../state/store";
+import { nightKey, useAnalysis, useIssues, useStore } from "../state/store";
 import { DiffList } from "./DiffList";
 import { expandGrid, parseGrid, runSteps } from "./grid";
 import { Field, FixButtons, Row, Section, fmtCount } from "./Inspector";
@@ -13,7 +13,7 @@ const num = (v: string) => (v.trim() === "" ? undefined : Number.isNaN(Number(v)
 /** Share of trainable parameters; LoRA-sized fractions keep two decimals instead of rounding to 0.0%. */
 export const fmtPct = (pct: number) => (pct === 0 || pct >= 0.1 ? `${pct.toFixed(1)}%` : pct >= 0.01 ? `${pct.toFixed(2)}%` : "<0.01%");
 
-function TrainField({ k, label, path }: { k: string; label?: string; path?: string }) {
+function TrainField({ k, label, path, placeholder }: { k: string; label?: string; path?: string; placeholder?: string }) {
   const train = useStore((s) => s.job().train);
   const setJob = useStore((s) => s.setJob);
   const keys = (path ? `${path}.${k}` : k).split(".");
@@ -30,7 +30,7 @@ function TrainField({ k, label, path }: { k: string; label?: string; path?: stri
   };
   return (
     <Row label={label ?? k}>
-      <Field mono value={v === undefined || v === null ? "" : String(v)} placeholder="default" onCommit={commit} />
+      <Field mono value={v === undefined || v === null ? "" : String(v)} placeholder={placeholder ?? "default"} onCommit={commit} />
     </Row>
   );
 }
@@ -121,6 +121,7 @@ const SOURCE_FIELDS: Record<string, string[]> = {
   tokens: ["uri", "length", "dtype"],
   csv: ["uri", "fields"],
   parquet: ["uri", "fields"],
+  safetensors: ["uri"],
   hf: ["uri", "subset", "split_name", "fields", "limit"],
   imagefolder: ["uri", "size", "mode"],
   sft: ["tokenizer", "records", "uri", "repeat", "system"],
@@ -333,7 +334,7 @@ interface PreviewState {
 }
 
 /** Sources that are cheap enough to preview on every change; the rest wait for a click. */
-const AUTO_PREVIEW = new Set(["synthetic", "mnist", "csv", "parquet", "text", "tokens", "sft", "triplets", "preference"]);
+const AUTO_PREVIEW = new Set(["synthetic", "mnist", "csv", "parquet", "safetensors", "text", "tokens", "sft", "triplets", "preference"]);
 const previewCache = new Map<string, DataPreview>();
 
 function usePreview(): [PreviewState, () => void] {
@@ -392,6 +393,7 @@ function Readiness({ preview }: { preview: PreviewState }) {
   const dataOk = !!r && r.ok && !r.error;
   const ready = hasInput && hasLoss && !errors.length && daemon === "online" && (dataOk || !r);
   const fail = r?.error ?? r?.checks?.find((c) => !c.ok)?.message;
+  const night = useStore((s) => s.night[nightKey(s)]);
   return (
     <Section title="Ready to train?">
       <ul className="m-0 flex list-none flex-col gap-1 p-0">
@@ -412,6 +414,19 @@ function Readiness({ preview }: { preview: PreviewState }) {
           {preview.busy ? "checking the data…" : !r ? "data not checked yet" : dataOk ? "data fits the inputs" : fail}
         </Check>
         <Check ok={daemon === "online"}>{daemon === "online" ? "daemon online" : "daemon offline: weightsmith serve"}</Check>
+        <Check
+          ok={!!night && night !== "busy" && night.verdict === "ok"}
+          pending={!night || night === "busy" || night.verdict === "unchecked"}
+          action={
+            view !== "train" && (
+              <button className="link text-label" onClick={() => go("train")}>
+                Train
+              </button>
+            )
+          }
+        >
+          {night === "busy" ? "goodnight is checking…" : !night ? "not checked for a long run (optional)" : NIGHT[night.verdict]}
+        </Check>
       </ul>
       <div className="mt-3 flex items-center gap-2">
         <button className="primary" onClick={() => run()} disabled={!ready}>
@@ -588,6 +603,7 @@ export function TrainStage() {
       </div>
       <div className="min-h-0 max-w-[560px] overflow-y-auto">
         <Readiness preview={preview} />
+        <Goodnight preview={preview} />
         <SweepPreview text={sweep} preview={preview} />
         <LrFinder />
         <p className="m-0 px-4 text-small text-muted">Runs appear in the strip at the bottom while they train; Runs has the curves, Diagnose explains spikes.</p>
@@ -660,6 +676,93 @@ function BudgetPanel() {
     </Section>
   );
 }
+
+const NIGHT: Record<string, string> = {
+  ok: "safe to sleep",
+  warn: "sleep at your own risk",
+  fail: "don't go to bed yet",
+  unchecked: "goodnight could not check this job",
+};
+
+/** goodnight: a few minutes of the real training script under probes, before a run nobody will be watching. */
+function Goodnight({ preview }: { preview: PreviewState }) {
+  const daemon = useStore((s) => s.daemon);
+  const valid = !useIssues().some((i) => i.severity === "error");
+  const night = useStore((s) => s.night[nightKey(s)]);
+  const elsewhere = useStore((s) => Object.values(s.night).includes("busy")) && night !== "busy";
+  const check = useStore((s) => s.checkNight);
+  const train = useStore((s) => s.job().train);
+  const rows = preview.result?.split?.train;
+  const action =
+    night === "busy" || elsewhere ? (
+      <button className="link text-label" onClick={() => api.stopGoodnight()}>stop</button>
+    ) : (
+      <button className="link text-label" disabled={daemon !== "online" || !valid} onClick={() => check(rows != null ? runSteps(train, rows) : train.max_steps || undefined)}>
+        {night ? "check again" : "check"}
+      </button>
+    );
+  return (
+    <Section title="Before a long run" aside={action}>
+      <div data-testid="goodnight" className="text-small">
+        {night === "busy" ? (
+          <p className="m-0 text-muted">goodnight is running the real training script under probes, at most 5 minutes. Runs you start now wait for it.</p>
+        ) : elsewhere ? (
+          <p className="m-0 text-muted">goodnight is still checking the job as it was before your last change.</p>
+        ) : !night ? (
+          <p className="m-0 text-muted">Up to 5 minutes of the real training: does it diverge at the peak lr or twice that, go NaN, or fail at the end of an epoch?</p>
+        ) : (
+          <NightReport night={night} />
+        )}
+      </div>
+    </Section>
+  );
+}
+
+function NightReport({ night }: { night: NightCheck }) {
+  const select = useStore((s) => s.select);
+  const setScope = useStore((s) => s.setScope);
+  const go = useStore((s) => s.setView);
+  const show = (ref: string) => {
+    const at = ref.lastIndexOf("/");
+    go("model");
+    setScope(at < 0 ? "" : ref.slice(0, at));
+    select([ref.slice(at + 1)]);
+  };
+  const risks = night.findings.filter((f) => f.level !== "UNSEEN");
+  const unseen = night.findings.filter((f) => f.level === "UNSEEN");
+  return (
+    <>
+      <p className={`m-0 ${night.verdict === "fail" ? "text-error" : ""}`}>
+        {NIGHT[night.verdict]}
+        {night.verdict !== "fail" && night.eta_s && night.eta_s >= 60 ? <span className="text-muted">, the full run takes about {fmtDuration(night.eta_s)}</span> : null}
+      </p>
+      {night.error && <p className="m-0 mt-1 text-muted">{night.error}</p>}
+      {risks.map((f, i) => (
+        <div key={i} className="mt-2">
+          <span className={f.level === "FAIL" ? "text-error" : ""}>{f.title}</span>
+          {f.node && (
+            <button className="link num ml-2" onClick={() => show(f.node!)}>
+              {f.node}
+            </button>
+          )}
+          {f.evidence.map((e, k) => (
+            <div key={k} className="num text-muted">{e}</div>
+          ))}
+        </div>
+      ))}
+      {unseen.length > 0 && (
+        <details className="mt-2 text-muted">
+          <summary>{unseen.length} not checked</summary>
+          {unseen.map((f, i) => (
+            <p key={i} className="m-0 mt-1">{f.title}</p>
+          ))}
+        </details>
+      )}
+    </>
+  );
+}
+
+const fmtDuration = (s: number) => (s < 90 ? `${Math.round(s)} s` : s < 5400 ? `${Math.round(s / 60)} min` : `${(s / 3600).toFixed(1)} h`);
 
 const LR_FIND_STEPS = 200;
 
@@ -807,7 +910,8 @@ function TrainingPanel({ sweep, setSweep }: { sweep: string; setSweep: (t: strin
         <TrainField k="seed" />
         <TrainField k="log_every" label="log every" />
         <TrainField k="eval_every" label="eval every" />
-        <TrainField k="every_steps" path="checkpoint" label="checkpoint" />
+        <TrainField k="every_steps" path="checkpoint" label="ckpt steps" />
+        <TrainField k="every_minutes" path="checkpoint" label="ckpt minutes" placeholder="15, unless steps are set" />
         <TrainBool k="grad_checkpointing" />
         <TrainBool k="compile" />
         <TrainSelect k="weights_dtype" label="frozen dtype" options={["bf16", "f16"]} />
