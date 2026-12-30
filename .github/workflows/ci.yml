@@ -46,7 +46,7 @@ jobs:
 
   trainscope:
     # trainscope ships on its own: test it alone on every Python it supports
-    name: trainscope · Python ${{ matrix.python-version }}
+    name: trainscope on Python ${{ matrix.python-version }}
     runs-on: ubuntu-latest
     timeout-minutes: 20
     strategy:

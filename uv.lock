@@ -23,7 +23,7 @@ resolution-markers = [
 [manifest]
 members = [
     "trainscope",
-    "weightsmith",
+    "weightsmith-studio",
 ]
 
 [[package]]
@@ -1194,11 +1194,15 @@ wheels = [
 
 [[package]]
 name = "goodnight"
-version = "0.1.0"
-source = { git = "https://github.com/kaelvalen/goodnight?rev=27f3dc2d9c0ef6ffd0ef32f97f5b3fbd230439c8#27f3dc2d9c0ef6ffd0ef32f97f5b3fbd230439c8" }
+version = "0.1.1"
+source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "torch", version = "2.11.0+cu128", source = { registry = "https://download.pytorch.org/whl/cu128" }, marker = "sys_platform == 'linux' or sys_platform == 'win32'" },
     { name = "torch", version = "2.15.0", source = { registry = "https://pypi.org/simple" }, marker = "sys_platform != 'linux' and sys_platform != 'win32'" },
+]
+sdist = { url = "https://files.pythonhosted.org/packages/2c/8e/f3bba0c5b39131e91fc3b1dc57b6b91bf1a5aad5384837b3cbdd4d5c8e9a/goodnight-0.1.1.tar.gz", hash = "sha256:e734defce9ab11e06a9603dc9d2727a60e51fccb7eafe8bf8bfb31c5629461a4", size = 363644, upload-time = "2026-12-30T14:00:24.859Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/96/8b/a6758f3111e3f465526a736dc94ac8b3d0bfa0d046f8226f9cc2913540fa/goodnight-0.1.1-py3-none-any.whl", hash = "sha256:07014e777ffc515cf0b67faf7723b7fb073d587da227dd8a63f7c5633226d245", size = 77407, upload-time = "2026-12-30T14:00:23.269Z" },
 ]
 
 [[package]]
@@ -4885,8 +4889,8 @@ wheels = [
 ]
 
 [[package]]
-name = "weightsmith"
-version = "0.1.0"
+name = "weightsmith-studio"
+version = "0.1.1"
 source = { editable = "." }
 dependencies = [
     { name = "fastapi" },
@@ -4943,7 +4947,7 @@ dev = [
 requires-dist = [
     { name = "datasets", marker = "extra == 'data'", specifier = ">=3.0" },
     { name = "fastapi", specifier = ">=0.115" },
-    { name = "goodnight", git = "https://github.com/kaelvalen/goodnight?rev=27f3dc2d9c0ef6ffd0ef32f97f5b3fbd230439c8" },
+    { name = "goodnight", specifier = ">=0.1.1" },
     { name = "huggingface-hub", marker = "extra == 'hf'", specifier = ">=0.25" },
     { name = "jsonschema", specifier = ">=4.23" },
     { name = "numpy", specifier = ">=2.0" },

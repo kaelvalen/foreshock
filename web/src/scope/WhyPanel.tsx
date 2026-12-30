@@ -41,7 +41,7 @@ export function WhyPanel({ base, runs, label = hashId }: { base: string; runs: s
   const missing = runs.filter((id) => !known.some((r) => r.name === id));
   return (
     <section className="text-small">
-      <div className="text-label text-muted">Why did it blow up · trainscope</div>
+      <div className="text-label text-muted">Why did it blow up</div>
       {known.length === 0 && <p className="m-0 text-muted">None of these runs has a diagnostics recording.</p>}
       {cmp?.divergence && (
         <p className="m-0">
@@ -85,7 +85,7 @@ export function WhyPanel({ base, runs, label = hashId }: { base: string; runs: s
           {clusters.clusters.map((c: any) => (
             <div key={c.label}>
               {c.label}: {c.runs.map(label).join(", ")}
-              {c.typical_lead_steps != null ? ` · first signal ~${c.typical_lead_steps} steps before the spike` : ""}
+              {c.typical_lead_steps != null ? `, first signal ~${c.typical_lead_steps} steps before the spike` : ""}
             </div>
           ))}
         </div>

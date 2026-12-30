@@ -10,7 +10,7 @@ if [ -d /run/opengl-driver/lib ]; then
   export LD_LIBRARY_PATH="/run/opengl-driver/lib${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
 fi
 
-uv sync -q
+uv sync  # not quiet: the first run downloads PyTorch, which takes minutes
 (cd web && pnpm install --silent)
 
 if [ "${1:-}" = "serve" ]; then

@@ -53,7 +53,7 @@ class RollingBuffer:
         Fast path: both segments are step-sorted and disjoint (eviction moves
         a step from full resolution to decimated history exactly once, so
         decimated holds strictly older steps), making insertion order already
-        chronological — no sort needed. A future insertion path that violates
+        chronological: no sort needed. A future insertion path that violates
         this invariant would otherwise silently return out-of-order rows, so
         an O(n) order check falls back to an explicit sort on violation.
         """

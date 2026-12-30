@@ -27,7 +27,7 @@ class AddressorConcentrationDriftDetector(ExpertUtilizationDriftDetector):
 
     Threshold default 0.6 follows the "control max + margin" rule from the
     experiment: the healthy control's max slot share peaks at 0.24-0.32
-    (16 slots), so 0.6 is a durable ~2x margin above it — the same rule
+    (16 slots), so 0.6 is a durable ~2x margin above it, the same rule
     that set MoE's 0.85 above its control's 0.74.
 
     Score semantics: triggered steps return the max slot share at trigger

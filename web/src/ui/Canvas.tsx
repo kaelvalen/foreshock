@@ -197,7 +197,7 @@ function CanvasInner() {
         notes = ns;
         return sized;
       });
-      if (notes.length) useStore.getState().notify(`${notes.join(", ")} to match ${c.source} · ${shortcut("Z")} to undo`);
+      if (notes.length) useStore.getState().notify(`${notes.join(", ")} to match ${c.source}; ${shortcut("Z")} undoes it`);
     },
     [apply, scope],
   );
@@ -337,7 +337,7 @@ function HintBar() {
   let parts: React.ReactNode[];
   if (selection.length === 1)
     parts = [<>click a library item to add it after <b className="font-medium text-ink">{selection[0]}</b></>, `${del} delete, chain stays`, "Enter edit"];
-  else if (selection.length > 1) parts = [`${shortcut("C", { mac })} copy`, `${shortcut("D", { mac })} duplicate`, `${del} delete`, `${shortcut("K", { mac })} → Group into a block`];
+  else if (selection.length > 1) parts = [`${shortcut("C", { mac })} copy`, `${shortcut("D", { mac })} duplicate`, `${del} delete`, `${shortcut("K", { mac })} then Group into a block`];
   else if (edges.length === 1) parts = ["click a library item to insert it into this connection", `${del} remove the connection`];
   else parts = ["click a node to select it", "drag from a port to connect", `${shortcut("K", { mac })} add anything`, "? help"];
   if (scope) parts.push("Esc leave the block");

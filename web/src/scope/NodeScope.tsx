@@ -28,7 +28,7 @@ export function NodeScope({ nodeId }: { nodeId: string }) {
   return (
     <div className="border-t border-line px-4 py-2">
       <div className="text-label text-muted">Layer metrics</div>
-      <p className="m-0 text-label text-muted">from run {run.slice(0, 8)} · Diagnose tab</p>
+      <p className="m-0 text-label text-muted">from run {run.slice(0, 8)}; more in Diagnose</p>
       <LineChart title="gradient norm" series={series("grad_l2_norm")} height={100} />
       <LineChart title="activation kurtosis" series={series("act_kurtosis")} height={100} />
     </div>

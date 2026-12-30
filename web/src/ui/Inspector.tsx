@@ -260,8 +260,8 @@ function PythonPanel({ node }: { node: Node }) {
       {result && (
         <div className={`num mt-2 text-label whitespace-pre-wrap ${result.ok ? "" : "text-error"}`}>
           {result.ok
-            ? `ok · in ${result.signature.inputs.join(", ")} · out ${result.signature.outputs.join(", ")} · ${fmtCount(result.signature.params)} params${
-                result.outputs ? " · " + Object.entries(result.outputs).map(([k, v]: any) => `${k} ${shapeStr(v.shape)}`).join(", ") : ""
+            ? `ok: in ${result.signature.inputs.join(", ")}; out ${result.signature.outputs.join(", ")}; ${fmtCount(result.signature.params)} params${
+                result.outputs ? "; " + Object.entries(result.outputs).map(([k, v]: any) => `${k} ${shapeStr(v.shape)}`).join(", ") : ""
               }`
             : result.error}
         </div>
@@ -600,7 +600,7 @@ function BlockPanel({ name }: { name: string }) {
         <div className="text-label text-muted">block</div>
         <div className="text-title font-medium">{name}</div>
         <div className="num mt-1 text-small text-muted">
-          {def.nodes?.length ?? 0} nodes · {a ? fmtCount(a.totals.total) : "—"} params with defaults · used by {users.map((u) => u.id).join(", ") || "nothing"}
+          {def.nodes?.length ?? 0} nodes, {a ? fmtCount(a.totals.total) : "—"} params with defaults, used by {users.map((u) => u.id).join(", ") || "nothing"}
         </div>
         <button className="mt-2" onClick={leaveScope}>
           ← Back

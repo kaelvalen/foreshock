@@ -91,6 +91,10 @@ packages = ["trainscope"]
 # even when building in a clean git checkout where the directory may be absent.
 artifacts = ["trainscope/ui/static/**"]
 
+# the wheel is built from the sdist, so the sdist has to carry the UI too
+[tool.hatch.build.targets.sdist]
+artifacts = ["trainscope/ui/static/**"]
+
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 asyncio_mode = "auto"

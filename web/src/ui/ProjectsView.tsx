@@ -135,7 +135,7 @@ function ImportRow() {
     setMsg({ text: `Downloading and converting ${src}… large models take minutes.` });
     try {
       const r = await api.importHf(src.trim(), dtype);
-      setMsg({ text: `${r.model_type} · ${r.nodes} nodes · weights in ${r.weights}` });
+      setMsg({ text: `${r.model_type}: ${r.nodes} nodes, weights in ${r.weights}` });
       await refresh();
       open(r.slug);
     } catch (e: any) {
@@ -203,7 +203,7 @@ function DaemonRow() {
       >
         Connect
       </button>
-      <span>For a GPU elsewhere: run weightsmith serve there and tunnel it, e.g. ssh -L 7870:127.0.0.1:7860 host → http://127.0.0.1:7870</span>
+      <span>For a GPU on another machine, run weightsmith remote user@machine in a terminal. It opens that machine's canvas here.</span>
     </div>
   );
 }

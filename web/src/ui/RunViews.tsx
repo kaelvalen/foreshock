@@ -207,12 +207,12 @@ function Metrics() {
           [{err.class}] {err.message}
           {err.node && (
             <button className="link ml-2" onClick={() => select([err.node])}>
-              → node {err.node}
+              Show {err.node}
             </button>
           )}
           {err.suggestions?.map((s: string) => (
             <span key={s} className="ml-3 text-muted">
-              · {s}
+              {s}
             </span>
           ))}
         </div>
@@ -231,10 +231,10 @@ function Metrics() {
         />
         <LineChart title="learning rate" series={[{ id: "lr", label: "lr", points: series(events, "metric", "lr") }]} height={190} />
         <LineChart title="grad norm" series={[{ id: "g", label: "grad norm", points: series(events, "metric", "grad_norm") }]} height={190} />
-        <LineChart title="throughput · samples/s" series={[{ id: "t", label: "throughput", points: series(events, "metric", "throughput").slice(1) }]} height={190} />
+        <LineChart title="throughput, samples/s" series={[{ id: "t", label: "throughput", points: series(events, "metric", "throughput").slice(1) }]} height={190} />
         {gpu.length > 0 && (
           <LineChart
-            title="GPU memory · MB"
+            title="GPU memory, MB"
             series={[
               { id: "m", label: "allocated", points: gpu },
               { id: "p", label: "peak", points: series(events, "metric", "gpu_mem_peak_mb") },
@@ -242,7 +242,7 @@ function Metrics() {
             height={190}
           />
         )}
-        {series(events, "metric", "gpu_util").length > 0 && <LineChart title="GPU utilisation · %" series={[{ id: "u", label: "util", points: series(events, "metric", "gpu_util") }]} height={190} />}
+        {series(events, "metric", "gpu_util").length > 0 && <LineChart title="GPU utilisation, %" series={[{ id: "u", label: "util", points: series(events, "metric", "gpu_util") }]} height={190} />}
         {series(events, "metric", "loss/kl_to_base").length > 0 && (
           <LineChart title="KL to base (anchor prompts)" series={[{ id: "kl", label: "KL", points: series(events, "metric", "loss/kl_to_base") }]} height={190} />
         )}
@@ -267,7 +267,7 @@ function Profile({ run }: { run: RunRecord }) {
     <div className="px-4 pt-2" data-testid="node-profile">
       <div className="flex items-baseline gap-3 text-small">
         <span className="text-label text-muted">
-          where time goes · {p.step_ms.toFixed(1)} ms/step on {p.device}, {p.steps} steps
+          where time goes: {p.step_ms.toFixed(1)} ms/step on {p.device}, {p.steps} steps
         </span>
         <button
           className="link ml-auto text-label"
@@ -285,7 +285,7 @@ function Profile({ run }: { run: RunRecord }) {
         {rows.map((r) => (
           <li key={r.id}>
             <button className="grid w-full grid-cols-[1fr_64px_64px] items-center gap-2 py-0.5 text-left" onClick={() => select([r.id])}
-              title={`forward ${r.forward_ms.toFixed(2)} ms · backward ${r.backward_ms.toFixed(2)} ms${r.memory_mb !== undefined ? ` · ${r.memory_mb.toFixed(0)} MB kept by forward` : ""}`}>
+              title={`forward ${r.forward_ms.toFixed(2)} ms, backward ${r.backward_ms.toFixed(2)} ms${r.memory_mb !== undefined ? `, ${r.memory_mb.toFixed(0)} MB kept by forward` : ""}`}>
               <span className="num truncate">{r.id}</span>
               <span className="h-1.5 bg-line">
                 <span className="block h-full bg-accent" style={{ width: `${Math.min(100, (100 * r.ms) / p.step_ms)}%` }} />
@@ -482,9 +482,9 @@ export function CodeView() {
   return (
     <div className="flex h-full min-h-0 flex-col">
       <div className="num flex gap-4 px-4 py-1 text-label text-muted">
-        <span>model.py · graph {res.hash.slice(0, 12)}</span>
+        <span>model.py from graph {res.hash.slice(0, 12)}</span>
         <span className={res.smoke.ok ? "" : "text-error"}>
-          meta-device smoke test {res.smoke.ok ? `ok · ${fmtCount(res.smoke.total)} params` : res.smoke.issues.map((i: any) => i.message).join("; ")}
+          meta-device smoke test {res.smoke.ok ? `ok, ${fmtCount(res.smoke.total)} params` : res.smoke.issues.map((i: any) => i.message).join("; ")}
         </span>
         <span>click a line to select its node</span>
       </div>

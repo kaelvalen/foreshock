@@ -43,7 +43,7 @@ export function RunStrip() {
               >
                 last completed {latestCompleted.id.slice(0, 8)}
                 {latestCompleted.variant ? ` (${latestCompleted.variant})` : ""}
-                {latestCompleted.summary?.last?.loss != null ? ` · loss ${f4(latestCompleted.summary.last.loss)}` : ""}
+                {latestCompleted.summary?.last?.loss != null ? `, loss ${f4(latestCompleted.summary.last.loss)}` : ""}
               </button>
             </>
           ) : (
@@ -57,7 +57,7 @@ export function RunStrip() {
     }
     return (
       <footer data-testid="run-strip" className="flex h-8 shrink-0 items-center gap-3 border-t border-line px-4 text-small text-muted">
-        Nothing trained yet · <span className="num">{runKey}</span> runs the current variant
+        Nothing trained yet. <span className="num">{runKey}</span> runs the current variant
       </footer>
     );
   }
@@ -70,7 +70,7 @@ export function RunStrip() {
       <Status s={s} />
       <button className="link num" onClick={() => (useStore.setState({ activeRun: run.id }), setView("runs"))} title="Open in Runs">
         {run.id.slice(0, 8)}
-        {run.variant ? ` · ${run.variant}` : ""}
+        {run.variant ? ` ${run.variant}` : ""}
       </button>
       <span className="num text-muted">
         step {step}
@@ -84,7 +84,7 @@ export function RunStrip() {
       <span className="num">loss {f4(run.summary?.last?.loss)}</span>
       {spikes > 0 && (
         <button className="link num" style={{ color: "var(--error)" }} onClick={() => (useStore.setState({ activeRun: run.id }), setView("diagnose"))}>
-          spiked at step {run.summary?.first_spike_step} · why?
+          spiked at step {run.summary?.first_spike_step}, why?
         </button>
       )}
       {run.error?.message && <span className="truncate text-error">[{run.error.class}] {run.error.message}</span>}

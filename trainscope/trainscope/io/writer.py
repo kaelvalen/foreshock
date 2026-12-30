@@ -68,7 +68,7 @@ PLUGIN_METRICS_SCHEMA = pa.schema(
 )
 
 # Per-block expert utilization for Mixtral-style MoE models: the fraction of
-# tokens routed to each expert at a step. Added in 1.4.0 (additive — old
+# tokens routed to each expert at a step. Added in 1.4.0 (additive: old
 # readers ignore the file entirely).
 MOE_SCHEMA = pa.schema(
     [

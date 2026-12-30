@@ -35,7 +35,7 @@ check(await page.locator("[data-testid=node-profile]", { hasText: "fc1" }).count
 await page.locator("[data-testid=node-profile] button", { hasText: "paint canvas" }).click();
 await page.waitForTimeout(800);
 check(await page.locator("[data-profile]").count() === 2, "paint canvas tints the two Linear nodes by their share of step time");
-check(await page.locator(".react-flow__node", { hasText: "fc1" }).getByText(/% · .* ms/).count() === 1, "a painted node shows its share and time");
+check(await page.locator(".react-flow__node", { hasText: "fc1" }).getByText(/%, .* ms/).count() === 1, "a painted node shows its share and time");
 await stage(page, "Train");
 for (let i = 0; i < 20 && !(await page.getByText(/FLOP$/).count()); i++) await page.waitForTimeout(300);
 check(await page.getByText(/FLOP$/).count() === 1, "the budget shows the FLOPs of a training step");

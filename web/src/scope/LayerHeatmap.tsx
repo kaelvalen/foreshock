@@ -158,7 +158,7 @@ export function LayerHeatmap({
             if (!h || h.bucket < 0) return setTip(null);
             const v = h.row.values[h.bucket];
             const z = h.row.z[h.bucket];
-            setTip({ x: h.px, y: h.y + ROW, text: `${h.row.label} · step ${starts[h.bucket]} · ${v == null ? "n/a" : +v.toPrecision(4)} · z ${z == null ? "n/a" : z.toFixed(1)}` });
+            setTip({ x: h.px, y: h.y + ROW, text: `${h.row.label}, step ${starts[h.bucket]}: ${v == null ? "n/a" : +v.toPrecision(4)}, z ${z == null ? "n/a" : z.toFixed(1)}` });
           }}
           onClick={(e) => {
             const h = hit(e);

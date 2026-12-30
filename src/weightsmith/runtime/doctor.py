@@ -11,6 +11,8 @@ import sys
 from pathlib import Path
 from typing import Any
 
+from weightsmith import __version__
+
 from .store import Store
 
 REQUIRED_PACKAGES: tuple[tuple[str, str], ...] = (
@@ -132,11 +134,6 @@ def _workspace_info(workspace: Path | None) -> dict[str, Any]:
 
 def collect_report(workspace: Path | None = None) -> dict[str, Any]:
     """Collect a structured environment and dependency report."""
-    try:
-        ws_version = importlib.metadata.version("weightsmith")
-    except importlib.metadata.PackageNotFoundError:
-        ws_version = "dev"
-
     required = {dist: _pkg_status(dist, mod) for dist, mod in REQUIRED_PACKAGES}
     optional = {
         group: {dist: _pkg_status(dist, mod) for dist, mod in pkgs}
@@ -166,7 +163,7 @@ def collect_report(workspace: Path | None = None) -> dict[str, Any]:
 
     return {
         "ok": len(errors) == 0,
-        "weightsmith_version": ws_version,
+        "weightsmith_version": __version__,
         "python": {
             "version": sys.version.split()[0],
             "executable": sys.executable,
@@ -192,7 +189,7 @@ def format_report(report: dict[str, Any]) -> str:
     py = report["python"]
     plat = report["platform"]
     lines.append(
-        f"weightsmith {report['weightsmith_version']} · Python {py['version']} · "
+        f"weightsmith {report['weightsmith_version']}, Python {py['version']}, "
         f"{plat['system']} {plat['machine']}"
     )
 
@@ -200,12 +197,12 @@ def format_report(report: dict[str, Any]) -> str:
     if t["installed"]:
         acc = t["accelerator"]
         cuda_tag = f" (CUDA {t['cuda_version']})" if t["cuda_version"] else ""
-        lines.append(f"torch       ok     {t['version']}{cuda_tag} · accelerator={acc}")
+        lines.append(f"torch       ok     {t['version']}{cuda_tag}, accelerator={acc}")
         for d in t["devices"]:
             bf16 = "bf16" if d["bf16"] else "no-bf16"
             lines.append(
-                f"  gpu:{d['index']}     ok     {d['name']} · {d['vram_gb']:.2f} GB · "
-                f"sm_{d['compute_capability'].replace('.', '')} · {bf16}"
+                f"  gpu:{d['index']}     ok     {d['name']}, {d['vram_gb']:.2f} GB, "
+                f"sm_{d['compute_capability'].replace('.', '')}, {bf16}"
             )
     else:
         lines.append(f"torch       FAIL   not installed ({t.get('error', '')})")

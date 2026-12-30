@@ -21,7 +21,7 @@ class ChangePointDetector(AnomalyDetector):
     accumulates evidence across steps, which is what gives it a calibrated
     false-alarm rate. If ``ruptures`` is installed, a PELT (Pruned Exact
     Linear Time) model is evaluated on recent history **only when CUSUM has
-    already fired**, to refine the score's magnitude — PELT never triggers on
+    already fired**, to refine the score's magnitude; PELT never triggers on
     its own (see below).
 
     Score semantics: CUSUM-triggered spikes return the cumulative sum at
@@ -35,7 +35,7 @@ class ChangePointDetector(AnomalyDetector):
     Why not an independent PELT trigger: PELT refits from scratch on the
     whole window at every call, with no sequential correction, so its
     per-step false-alarm rate is its raw single-test rate (measured ~2% on
-    noise) — categorically different from CUSUM's accumulated-evidence
+    noise), unlike CUSUM's accumulated-evidence
     design (calibrated to <0.05% in tests). Gating PELT behind a fired
     CUSUM keeps the calibrated false-alarm guarantee intact while still
     preserving jump magnitude. (Pre-1.8.1 code ran PELT as a would-be
@@ -98,7 +98,7 @@ class ChangePointDetector(AnomalyDetector):
         if std < 1e-12:
             std = 1e-12
 
-        # Page's CUSUM calculation — this is the trigger. CUSUM accumulates
+        # Page's CUSUM calculation: this is the trigger. CUSUM accumulates
         # evidence across steps, which is what gives it a calibrated
         # false-alarm rate; PELT (below) never fires independently.
         z = (loss - mean) / std
@@ -121,7 +121,7 @@ class ChangePointDetector(AnomalyDetector):
         self._positive_cusum = 0.0
         self._negative_cusum = 0.0
 
-        # PELT refines the magnitude only — it runs solely because CUSUM
+        # PELT refines the magnitude only: it runs because CUSUM
         # already fired, so its ~2% per-step raw single-test false-alarm rate
         # cannot leak into the calibrated CUSUM trigger. A PELT-confirmed
         # change at the current observation replaces the clamped cumulative

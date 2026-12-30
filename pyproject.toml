@@ -1,7 +1,8 @@
 [project]
-name = "weightsmith"
-version = "0.1.0"
-description = "Visual ML architecture editor: graph IR → readable PyTorch → local training → run comparison"
+# "weightsmith" on PyPI is another project; the product, the import and the command keep that name
+name = "weightsmith-studio"
+version = "0.1.1"
+description = "Draw a model as a graph, read the PyTorch it generates, train it on your own GPU and see which node broke first."
 readme = "README.md"
 license = "MIT"
 license-files = ["LICENSE"]
@@ -14,8 +15,8 @@ dependencies = [
   "uvicorn[standard]>=0.30",
   "jsonschema>=4.23",
   "pyarrow>=17",
-  "trainscope",
-  "goodnight",
+  "trainscope>=1.11",
+  "goodnight>=0.1.1",
 ]
 
 [project.optional-dependencies]
@@ -28,6 +29,7 @@ Repository = "https://github.com/kaelvalen/weightsmith"
 
 [project.scripts]
 weightsmith = "weightsmith.runtime.cli:main"
+weightsmith-studio = "weightsmith.runtime.cli:main"  # so that `uvx weightsmith-studio serve` works
 
 [dependency-groups]
 dev = [
@@ -55,6 +57,11 @@ build-backend = "hatchling.build"
 
 [tool.hatch.build.targets.wheel]
 packages = ["src/weightsmith"]
+artifacts = ["src/weightsmith/canvas"]
+
+[tool.hatch.build.targets.sdist]
+include = ["src", "README.md", "LICENSE"]
+artifacts = ["src/weightsmith/canvas"]
 
 [[tool.uv.index]]
 name = "pytorch-cu128"
@@ -74,8 +81,6 @@ torch = [
   { index = "pytorch-cu128", marker = "sys_platform == 'linux' or sys_platform == 'win32'" },
 ]
 trainscope = { workspace = true }
-# past 0.1.0 on PyPI: its NaN origin could be uninitialised memory
-goodnight = { git = "https://github.com/kaelvalen/goodnight", rev = "27f3dc2d9c0ef6ffd0ef32f97f5b3fbd230439c8" }
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

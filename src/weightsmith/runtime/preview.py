@@ -41,7 +41,7 @@ def _peek(x) -> str:
     flat = x.flatten()
     if x.dtype.is_floating_point:
         head = ", ".join(f"{v:.3g}" for v in flat[:6].tolist())
-        return f"[{head}{', …' if len(flat) > 6 else ''}]  min {x.min().item():.3g} · max {x.max().item():.3g}"
+        return f"[{head}{', …' if len(flat) > 6 else ''}]  min {x.min().item():.3g}, max {x.max().item():.3g}"
     head = ", ".join(str(v) for v in flat[:8].tolist())
     return f"[{head}{', …' if len(flat) > 8 else ''}]"
 

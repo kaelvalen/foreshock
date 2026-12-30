@@ -10,11 +10,13 @@ import copy
 import json
 import sys
 import time
+import urllib.error
 import urllib.request
 from pathlib import Path
 
 from weightsmith.core import ir, templates, validate
 from weightsmith.core.templates import Body
+from weightsmith.runtime.store import Store
 
 LOOPS, D, VOCAB, T = 6, 64, 16, 16
 
@@ -24,7 +26,7 @@ def graph() -> dict:
     b.add("tokens", "Input", shape=["B", T], dtype="i64", field="x")
     b.add("emb", "Embedding", label="token embedding", num=VOCAB, dim=D)
     b.add("pos", "PositionalEmbedding", max_len=64, dim=D)
-    b.add("loop", "Subgraph", label=f"{LOOPS}× loop · shared block", graph="block", repeat=LOOPS, tie_weights=True)
+    b.add("loop", "Subgraph", label=f"{LOOPS}× loop, shared block", graph="block", repeat=LOOPS, tie_weights=True)
     b.add("norm", "LayerNorm", dim=D)
     b.add("head", "Linear", **{"in": D, "out": VOCAB})
     b.add("loss", "CrossEntropy", label="reversed token")
@@ -33,7 +35,7 @@ def graph() -> dict:
     b.chain("loop.out", "norm", "head")
     b.wire("head", "loss.logits")
     block = templates.pre_ln_block(D=D, H=4, F=4 * D, causal=False, dropout=0.0)
-    return b.graph(f"Loop Transformer · {LOOPS}× tied block", {"block": block})
+    return b.graph(f"Loop Transformer, {LOOPS}× tied block", {"block": block})
 
 
 def job() -> dict:
@@ -79,17 +81,20 @@ def save(p: dict, port: str) -> None:
     url, slug = "http://127.0.0.1:" + port, p["slug"]
     try:
         old = json.loads(urllib.request.urlopen(f"{url}/api/projects/{slug}", timeout=5).read())
-    except Exception:
+    except urllib.error.HTTPError as e:
+        if e.code != 404:
+            raise
         old = None
+    except OSError:  # no daemon: the store's own copy is the one that would be overwritten
+        saved = Store().project_path(slug)
+        old = json.loads(saved.read_text()) if saved.exists() else None
     p = merge_previous(p, old)
     body = json.dumps(p).encode()
     try:
         req = urllib.request.Request(f"{url}/api/projects/{slug}", data=body, headers={"content-type": "application/json"}, method="PUT")
         urllib.request.urlopen(req, timeout=10).read()
         print(f"saved through {url}: variants {', '.join(p['variants'])}")
-    except Exception:
-        from weightsmith.runtime.store import Store
-
+    except OSError:
         Store().save_project(p)
         print(f"daemon not reachable; wrote ~/.weightsmith/projects/{slug}.json: variants {', '.join(p['variants'])}")
 

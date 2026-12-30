@@ -575,7 +575,7 @@ def main(argv: list[str] | None = None) -> int:
         enable_grad_checkpointing(model)
     n_params = sum(p.numel() for p in model.parameters())
     n_train = sum(p.numel() for p in model.parameters() if p.requires_grad)
-    log(f"model: {n_params:,} parameters, {n_train:,} trainable · {len(train_ds):,} train / {len(val_ds):,} val samples · {device}")
+    log(f"model: {n_params:,} parameters, {n_train:,} trainable; {len(train_ds):,} train / {len(val_ds):,} val samples; on {device}")
     if tc.get("compile"):
         model = torch.compile(model)
 

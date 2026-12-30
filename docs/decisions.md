@@ -141,19 +141,19 @@ click.
 selection, and a concepts + shortcuts page on `?` (or Help in the top bar).
 
 **Node catalogue 84 → 132** (`src/weightsmith/core/nodes/`, `web/src/ir/rules/`):
-ReLU6, HardTanh, Hardsigmoid, Softsign, learned Swish and PReLU, GumbelSoftmax, Dropout2d ·
+ReLU6, HardTanh, Hardsigmoid, Softsign, learned Swish and PReLU, GumbelSoftmax, Dropout2d;
 Math (abs, exp, log, sqrt, square, sin…), Clamp, Pow, AddConst, Div, Maximum, Minimum, Einsum,
-Cumsum · Stack, Squeeze, Pad, Repeat, TopK, ArgMax, OneHot, Cast, StopGradient, Parameter
-(a learned tensor with no input) · MaxPool3d, AvgPool3d, AdaptiveMaxPool1d/2d, Interpolate,
-BatchNorm3d, LayerScale, SqueezeExcite · ALiBi and SlidingWindowBias (into Attention's `bias`
+Cumsum; Stack, Squeeze, Pad, Repeat, TopK, ArgMax, OneHot, Cast, StopGradient, Parameter
+(a learned tensor with no input); MaxPool3d, AvgPool3d, AdaptiveMaxPool1d/2d, Interpolate,
+BatchNorm3d, LayerScale, SqueezeExcite; ALiBi and SlidingWindowBias (into Attention's `bias`
 input; Attention's parameter set did not change, so existing graph hashes and runs stay valid),
-LinearAttention (the causal form with cumulative sums, identical to the quadratic form) ·
+LinearAttention (the causal form with cumulative sums, identical to the quadratic form);
 TimestepEmbedding, DiffusionForward (samples t and the noise inside the graph; no change needed on
-the data side), VectorQuantizer (straight-through, the `commit` output goes to AuxLoss) ·
-GraphConv and GraphPool · AuxLoss, Focal, Dice, GaussianNLL, CosineEmbedding.
+the data side), VectorQuantizer (straight-through, the `commit` output goes to AuxLoss);
+GraphConv and GraphPool; AuxLoss, Focal, Dice, GaussianNLL, CosineEmbedding.
 
-**New templates**: MobileNetV2 (exactly torchvision's 3,504,872), VQ-VAE · MNIST, DDPM
-denoiser · MNIST; two MobileNetV2 inverted residual blocks. Both learn on MNIST in 400 steps
+**New templates**: MobileNetV2 (exactly torchvision's 3,504,872), VQ-VAE and DDPM
+denoiser for MNIST; two MobileNetV2 inverted residual blocks. Both learn on MNIST in 400 steps
 (DDPM noise MSE 0.56, against 1.0 for predicting zero; VQ-VAE reconstruction + commitment 1.14 → 0.28).
 
 ## Fifth round: trainscope recording

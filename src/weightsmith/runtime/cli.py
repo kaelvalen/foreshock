@@ -1,6 +1,7 @@
 """weightsmith CLI.
 
     weightsmith serve                         daemon + canvas on http://127.0.0.1:7860
+    weightsmith remote user@gpu-box           the same, with the daemon on another machine over ssh
     weightsmith validate graph.json
     weightsmith compile graph.json -o out/    model.py, train.py, data.py, config.yaml
     weightsmith train job.json                train through the experiment store, stream metrics
@@ -20,6 +21,8 @@ import asyncio
 import json
 import sys
 from pathlib import Path
+
+from weightsmith import __version__
 
 
 def _load_job(path: Path) -> dict:
@@ -45,7 +48,7 @@ def cmd_validate(args) -> int:
         where = ".".join(x for x in (i.node, i.port) if x) or "graph"
         print(f"{i.severity:7} {where:24} {i.message}")
     t = a.totals
-    print(f"{'ok' if a.ok else 'invalid'} · {t.total:,} parameters, {t.trainable:,} trainable · hash {ir.content_hash(ir.load(args.graph))[:12]}")
+    print(f"{'ok' if a.ok else 'invalid'}: {t.total:,} parameters, {t.trainable:,} trainable, hash {ir.content_hash(ir.load(args.graph))[:12]}")
     return 0 if a.ok else 1
 
 
@@ -95,7 +98,7 @@ def cmd_train(args) -> int:
         if rec.get("existing") and rec["status"] == "completed":
             print(f"run {rid} already completed with this graph, config, data and seed (use --rerun)")
             return 0
-        print(f"run {rid} · {jm.store.run_dir(rid)}")
+        print(f"run {rid} in {jm.store.run_dir(rid)}")
         q = jm.subscribe(rid)
         last_state = None
         try:
@@ -109,11 +112,11 @@ def cmd_train(args) -> int:
                 elif t == "log":
                     print(ev["message"])
                 elif t == "gate":
-                    print(f"gate   D {ev['mean']:.4g} (max {ev['max']:.4g}) vs κ {ev.get('kappa')} → {'passed' if ev['passed'] else 'REJECTED'}")
+                    print(f"gate   D {ev['mean']:.4g} (max {ev['max']:.4g}) against κ {ev.get('kappa')}: {'passed' if ev['passed'] else 'REJECTED'}")
                 elif t == "error":
                     print(f"error  [{ev.get('class')}] {ev.get('message')}" + (f" (node {ev['node']})" if ev.get("node") else ""))
                     for s in ev.get("suggestions", []):
-                        print(f"       → {s}")
+                        print(f"       {s}")
                 elif t == "status" and ev["state"] != last_state:
                     last_state = ev["state"]
                     print(f"status {ev['state']}")
@@ -248,7 +251,7 @@ def cmd_export_onnx(args) -> int:
         if info["verified"]
         else "; ".join(info["notes"]) or "unverified"
     )
-    print(f"wrote {info['path']} ({size_kb:.1f} KB, opset {info['opset']}) · {parity}")
+    print(f"wrote {info['path']} ({size_kb:.1f} KB, opset {info['opset']}), {parity}")
     return 0
 
 
@@ -257,7 +260,7 @@ def cmd_import(args) -> int:
     from .store import Store
 
     res = import_to_project(Store(Path(args.workspace) if args.workspace else None), args.source, args.dtype, args.name)
-    print(f"project {res['slug']} · {res['model_type']} · {res['nodes']} nodes · weights {res['weights']}")
+    print(f"project {res['slug']}: {res['model_type']}, {res['nodes']} nodes, weights in {res['weights']}")
     return 0
 
 
@@ -283,8 +286,20 @@ def cmd_serve(args) -> int:
     return 0
 
 
+def cmd_remote(args) -> int:
+    from . import remote
+
+    if args.host.startswith("-"):  # ssh would read it as an option
+        print(f"{args.host!r} is not a host name", file=sys.stderr)
+        return 1
+    if args.stop:
+        return remote.stop(args.host, args.port)
+    return remote.connect(args.host, args.port, args.local_port, not args.no_open, args.package)
+
+
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(prog="weightsmith", description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument("--version", action="version", version=__version__)
     ap.add_argument("--workspace", help="experiment store (default ~/.weightsmith or $WEIGHTSMITH_HOME)")
     sub = ap.add_subparsers(dest="cmd", required=True)
 
@@ -292,6 +307,15 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--host", default="127.0.0.1")
     p.add_argument("--port", type=int, default=7860)
     p.set_defaults(fn=cmd_serve)
+
+    p = sub.add_parser("remote", help="run the daemon on another machine over ssh")
+    p.add_argument("host", help="as ssh takes it: user@machine, or a name from ~/.ssh/config")
+    p.add_argument("--port", type=int, default=7860, help="the daemon's port there")
+    p.add_argument("--local-port", type=int, default=7870, help="the first port to try here")
+    p.add_argument("--package", default=f"weightsmith-studio=={__version__}", help="what uv installs there when weightsmith is missing")
+    p.add_argument("--no-open", action="store_true", help="do not open the browser")
+    p.add_argument("--stop", action="store_true", help="stop the daemon there, and its run")
+    p.set_defaults(fn=cmd_remote)
 
     p = sub.add_parser("validate")
     p.add_argument("graph")

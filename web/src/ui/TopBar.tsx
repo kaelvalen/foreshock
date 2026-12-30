@@ -178,7 +178,7 @@ export function TopBar() {
             await validateRemote();
             const r = useStore.getState().remote;
             const n = (r?.analysis?.issues ?? local.issues).filter((i: any) => i.severity === "error").length;
-            notify(n ? `${n} error${n > 1 ? "s" : ""} — see the marked ports` : `valid · graph ${r?.hash?.slice(0, 12) ?? ""}`, n > 0);
+            notify(n ? `${n} error${n > 1 ? "s" : ""}, see the marked ports` : `valid, graph ${r?.hash?.slice(0, 12) ?? ""}`, n > 0);
           }}
         >
           Validate

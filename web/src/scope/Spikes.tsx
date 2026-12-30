@@ -1,4 +1,4 @@
-// Each spike event: the window around it, the failure cascade read from it, and the layers
+// Each spike event: the window around it, what happened in it, and the layers
 // recorded at full resolution inside it.
 import { useEffect, useState } from "react";
 import { LineChart } from "../ui/LineChart";
@@ -29,7 +29,7 @@ export function Spikes({ base, run, events, files, onSelectLayer }: { base: stri
   }, [base, run, at, ev]);
 
   if (!events.length) return <p className="m-0 p-4 text-small text-muted">No spike was detected in this run.</p>;
-  const d = win && win.length ? diagnoseSpike(win, at, ev) : null;
+  const d = win && win.length ? diagnoseSpike(win, ev) : null;
   return (
     <div className="grid gap-x-6 px-4 py-2 lg:grid-cols-[220px_minmax(0,1fr)]">
       <ul className="m-0 list-none p-0 text-small">
@@ -43,10 +43,9 @@ export function Spikes({ base, run, events, files, onSelectLayer }: { base: stri
       </ul>
       <div className="min-w-0 space-y-2">
         {d && (
-          <div className="text-small">
-            <div style={{ color: d.badgeVariant === "accent" ? "var(--ink)" : "var(--error)" }}>{d.primaryTrigger}</div>
-            <div className="text-muted">{d.desc}</div>
-          </div>
+          <p className="m-0 text-small" style={{ color: d.severe ? "var(--error)" : undefined }}>
+            {d.text}
+          </p>
         )}
         <LineChart
           title={`loss around step ${at}`}

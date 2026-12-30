@@ -304,7 +304,7 @@ function DataSummary({ r }: { r: DataPreview }) {
           <span>
             {sp.exact ? "" : "≥ "}
             {sp.train.toLocaleString()} train / {sp.val.toLocaleString()} val
-            <span className="text-muted"> · checked on {r.capped ? `the first ${r.rows}` : r.rows} rows</span>
+            <span className="text-muted">, checked on {r.capped ? `the first ${r.rows}` : r.rows} rows</span>
           </span>
         </>
       )}
@@ -315,10 +315,10 @@ function DataSummary({ r }: { r: DataPreview }) {
           <div key={f.name} className="contents">
             <span className="text-muted">{f.name}</span>
             <span>
-              {fmtNum(s.min)} … {fmtNum(s.max)}
-              {s.unique != null && <span className="text-muted"> · {s.unique} distinct</span>}
+              {fmtNum(s.min)} to {fmtNum(s.max)}
+              {s.unique != null && <span className="text-muted">, {s.unique} distinct</span>}
               {s.nan != null &&
-                (bad ? <span style={{ color: "var(--error)" }}> · {s.nan} NaN, {s.inf} Inf</span> : <span className="text-muted"> · finite</span>)}
+                (bad ? <span style={{ color: "var(--error)" }}>, {s.nan} NaN, {s.inf} Inf</span> : <span className="text-muted">, finite</span>)}
             </span>
           </div>
         );
@@ -535,13 +535,13 @@ export function ModelOverview() {
           <span className="text-muted">trainable</span>
           <span>
             {fmtCount(t.trainable)}
-            {t.total ? <span className="text-muted"> · {fmtPct((100 * t.trainable) / t.total)}</span> : null}
+            {t.total ? <span className="text-muted">, {fmtPct((100 * t.trainable) / t.total)}</span> : null}
           </span>
           <span className="text-muted">hash</span>
           <span title={remote?.hash ?? ""}>{remote?.hash?.slice(0, 12) ?? "—"}</span>
         </div>
       </div>
-      <Section title={issues.length ? `Issues · ${issues.length}` : "Issues"}>
+      <Section title={issues.length ? `Issues (${issues.length})` : "Issues"}>
         {!issues.length && <p className="m-0 text-small text-muted">Graph validates.</p>}
         {issues.map((i, k) => (
           <div key={k} className="mb-1">
@@ -668,12 +668,12 @@ function BudgetPanel() {
         <span className="text-small">{fmtBytes(m.total)}</span>
       </Row>
       <p className="m-0 mb-1 text-small text-muted">
-        weights {fmtBytes(m.weights)} · grads {fmtBytes(m.grads)} · optimizer {fmtBytes(m.optimizer)} · activations {fmtBytes(m.activations)}
+        weights {fmtBytes(m.weights)}, grads {fmtBytes(m.grads)}, optimizer {fmtBytes(m.optimizer)}, activations {fmtBytes(m.activations)}
         {b.grad_checkpointing ? " (before checkpointing)" : ""}
       </p>
       {top.length > 0 && (
         <p className="m-0 text-small text-muted">
-          forward: {top.map(([n, f]) => `${n} ${Math.round((100 * f) / Math.max(b.flops!.forward, 1))}%`).join(" · ")}
+          forward: {top.map(([n, f]) => `${n} ${Math.round((100 * f) / Math.max(b.flops!.forward, 1))}%`).join(", ")}
         </p>
       )}
     </Section>
@@ -784,7 +784,7 @@ function LrFinder() {
   const go = () =>
     run({
       train: { ...train, max_steps: LR_FIND_STEPS, eval_every: null, early_stop: null, ema: null, scheduler: { name: "lr_find", start: 1e-7, end: 1 } },
-      name: `${project.name} · ${project.active} · lr finder`,
+      name: `${project.name}/${project.active}: lr finder`,
     });
   return (
     <Section title="Learning rate finder" aside={<button className="link text-label" onClick={go} disabled={live}>{live ? "running…" : found ? "run again" : "find"}</button>}>

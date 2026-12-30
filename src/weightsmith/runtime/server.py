@@ -24,6 +24,7 @@ from pydantic import BaseModel
 from starlette.background import BackgroundTask
 from trainscope.ui.server import make_router as make_scope_router
 
+from weightsmith import __version__
 from weightsmith.codegen import project as codegen
 from weightsmith.codegen.emit import CodegenError, compile_graph
 from weightsmith.core import diff as ir_diff
@@ -208,7 +209,7 @@ def create_app(root: Path | None = None, web_dist: Path | None = None, check_hos
         await jobs.shutdown()
         bridge.close()
 
-    app = FastAPI(title="Weightsmith daemon", version="0.1.0", lifespan=lifespan)
+    app = FastAPI(title="Weightsmith daemon", version=__version__, lifespan=lifespan)
     app.state.store = store
     # cross-origin reads only for a canvas on this machine (a remote GPU daemon, F6) or the listed origins
     app.add_middleware(CORSMiddleware, allow_origin_regex=LOOPBACK_ORIGIN, allow_origins=extra_origins(),
@@ -231,7 +232,7 @@ def create_app(root: Path | None = None, web_dist: Path | None = None, check_hos
     @app.get("/api/health")
     def health():
         home = Path.home()
-        return {"ok": True, "protocol": PROTOCOL, "schema": ir.SCHEMA_VERSION, "workspace": str(store.root),
+        return {"ok": True, "version": __version__, "protocol": PROTOCOL, "schema": ir.SCHEMA_VERSION, "workspace": str(store.root),
                 # where runs land, as the interface shows it; a temp or deleted workspace is how runs "vanish"
                 "workspace_label": str(store.root).replace(str(home), "~", 1),
                 "workspace_default": store.root.resolve() == (home / ".weightsmith").resolve(),
@@ -598,7 +599,9 @@ def create_app(root: Path | None = None, web_dist: Path | None = None, check_hos
 
     # ------------------------------------------------------------ the canvas
 
-    dist = web_dist or Path(__file__).resolve().parents[3] / "web" / "dist"
+    # an installed package carries the canvas; in a clone it is where Vite builds it
+    packaged = Path(__file__).resolve().parents[1] / "canvas"
+    dist = web_dist or (packaged if packaged.is_dir() else Path(__file__).resolve().parents[3] / "web" / "dist")
     if dist.exists():
         app.mount("/", StaticFiles(directory=dist, html=True), name="web")
 

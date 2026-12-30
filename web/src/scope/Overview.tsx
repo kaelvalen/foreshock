@@ -156,7 +156,7 @@ export function Overview({ base, run, data, live, onSelectLayer, highlight, link
             <div className="w-48 shrink-0">
               <Select value={metric} options={METRICS} onChange={setMetric} ariaLabel="Heatmap metric" />
             </div>
-            <span>by layer · z-score against the run's own normal</span>
+            <span>by layer, as a z-score against the run's own normal</span>
             {link && (
               <button className="link ml-auto" aria-pressed={link.paint} style={{ color: link.paint ? "var(--ink)" : undefined }} onClick={() => link.setPaint(!link.paint)}>
                 paint canvas

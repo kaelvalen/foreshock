@@ -1,8 +1,8 @@
 """Signal-signature analysis shared by the UI server and the CLI report.
 
-The early-warning signal signature of a run — which of the four verified
+The early-warning signal signature of a run (which of the four verified
 signals fired, which fired first (chronologically), and where the objective
-explosion happened — is used both by ``/api/cluster`` (Runs view clustering)
+explosion happened) is used both by ``/api/cluster`` (Runs view clustering)
 and by ``trainscope report``. Keeping it in one module guarantees the two
 consumers never drift apart on the crossing rule or the explosion
 definition, both of which mirror the v1.6.0 verification experiments.
@@ -245,8 +245,8 @@ async def run_signal_signature(run_dir: Path) -> dict[str, Any]:
     Mirrors the v1.6.0 cascade ordering (kurtosis -> grad norm ->
     concentration -> loss CUSUM): each signal is tested with the same robust
     crossing rule, and the run's *first* signal anchors its cluster label.
-    The first signal is the one with the earliest crossing step —
-    chronological, not code-order.
+    The first signal is the one with the earliest crossing
+    step, whatever the order of the checks below.
     """
     fired: dict[str, int] = {}
     meta = await anyio.to_thread.run_sync(_read_meta_sync, run_dir / "meta.json")

@@ -20,7 +20,7 @@ export function Routing({ moe }: { moe: Record<string, any>[] }) {
           points: rows.filter((r) => typeof r.shares?.[k] === "number").map((r) => [r.step, r.shares[k]] as [number, number]),
         }));
         const max = { id: "max", label: "max share", focus: true, points: rows.map((r) => [r.step, Math.max(...(r.shares ?? [0]))] as [number, number]) };
-        return <LineChart key={block} title={`${block} · routing shares`} series={n <= 4 ? [...series, max] : [max]} height={130} />;
+        return <LineChart key={block} title={`${block}: routing shares`} series={n <= 4 ? [...series, max] : [max]} height={130} />;
       })}
     </div>
   );

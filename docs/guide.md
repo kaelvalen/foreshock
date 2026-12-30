@@ -25,7 +25,7 @@ opens Diagnose), pause/stop.
 - With nothing selected, the right panel shows the ready-to-train checklist; missing items link to the Data or Train stage.
 - `?`: concepts and every shortcut.
 - `Cmd/Ctrl+K`: add nodes, commands (LoRA on every attention q/v, branch a variant, group into a block…)
-- `Cmd/Ctrl+Enter`: Run · `Enter`: focus the inspector · `Shift+Enter`: open the block · `Esc`: drop the selection / leave the block
+- `Cmd/Ctrl+Enter`: Run. `Enter`: focus the inspector. `Shift+Enter`: open the block. `Esc`: drop the selection / leave the block
 - `Cmd/Ctrl+Z` / `Shift+Cmd/Ctrl+Z`: undo/redo from the IR operation log
 - Double-clicking a Subgraph node enters it.
 - **disabled** in the inspector takes a node out for an ablation: its input passes through unchanged.

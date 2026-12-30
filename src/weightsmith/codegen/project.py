@@ -150,7 +150,7 @@ def write_run(job: dict[str, Any], out_dir: str | Path, job_hash: str | None = N
     (out / "module_map.json").write_text(json.dumps({py_name(n["id"]): n["id"] for n in job["graph"]["nodes"]}))
     (out / "train.py").write_text(_template("train.py"))
     (out / "data.py").write_text(_template("data.py"))
-    header = f"# Weightsmith job config. graph {compiled.graph_hash[:12]}" + (f" · job {job_hash[:12]}" if job_hash else "") + "\n"
+    header = f"# Weightsmith job config. graph {compiled.graph_hash[:12]}" + (f", job {job_hash[:12]}" if job_hash else "") + "\n"
     (out / "config.yaml").write_text(header + yaml.safe_dump(cfg, sort_keys=False))
     (out / "graph.json").write_text(json.dumps(job["graph"], indent=2))
     (out / "README.md").write_text(

@@ -1,7 +1,7 @@
 [
  {
   "id": "mlp_mnist",
-  "name": "MLP \u00b7 MNIST",
+  "name": "MLP on MNIST",
   "kind": "model",
   "category": "vision",
   "doc": "Two-layer perceptron for 28\u00d728 digits.",
@@ -9,7 +9,7 @@
   "source": "",
   "graph": {
    "schema": 1,
-   "name": "MLP \u00b7 MNIST",
+   "name": "MLP on MNIST",
    "nodes": [
     {
      "id": "image",
@@ -306,7 +306,7 @@
        "C": 64
       }
      },
-     "label": "layer1 \u00b7 2\u00d7 basic 64"
+     "label": "layer1, 2\u00d7 basic 64"
     },
     {
      "id": "layer2_0",
@@ -318,7 +318,7 @@
        "C": 128
       }
      },
-     "label": "layer2 \u00b7 down 64\u2192128"
+     "label": "layer2, down 64\u2192128"
     },
     {
      "id": "layer2_1",
@@ -329,7 +329,7 @@
        "C": 128
       }
      },
-     "label": "layer2 \u00b7 basic 128"
+     "label": "layer2, basic 128"
     },
     {
      "id": "layer3_0",
@@ -341,7 +341,7 @@
        "C": 256
       }
      },
-     "label": "layer3 \u00b7 down 128\u2192256"
+     "label": "layer3, down 128\u2192256"
     },
     {
      "id": "layer3_1",
@@ -352,7 +352,7 @@
        "C": 256
       }
      },
-     "label": "layer3 \u00b7 basic 256"
+     "label": "layer3, basic 256"
     },
     {
      "id": "layer4_0",
@@ -364,7 +364,7 @@
        "C": 512
       }
      },
-     "label": "layer4 \u00b7 down 256\u2192512"
+     "label": "layer4, down 256\u2192512"
     },
     {
      "id": "layer4_1",
@@ -375,7 +375,7 @@
        "C": 512
       }
      },
-     "label": "layer4 \u00b7 basic 512"
+     "label": "layer4, basic 512"
     },
     {
      "id": "avgpool",
@@ -754,7 +754,7 @@
        "Cout": 32
       }
      },
-     "label": "enc1 \u00b7 1\u219232"
+     "label": "enc1, 1\u219232"
     },
     {
      "id": "enc2",
@@ -766,7 +766,7 @@
        "Cout": 64
       }
      },
-     "label": "enc2 \u00b7 32\u219264"
+     "label": "enc2, 32\u219264"
     },
     {
      "id": "bottleneck",
@@ -778,7 +778,7 @@
        "Cout": 128
       }
      },
-     "label": "bottleneck \u00b7 64\u2192128"
+     "label": "bottleneck, 64\u2192128"
     },
     {
      "id": "dec2",
@@ -790,7 +790,7 @@
        "Cout": 64
       }
      },
-     "label": "dec2 \u00b7 128\u219264"
+     "label": "dec2, 128\u219264"
     },
     {
      "id": "dec1",
@@ -802,7 +802,7 @@
        "Cout": 32
       }
      },
-     "label": "dec1 \u00b7 64\u219232"
+     "label": "dec1, 64\u219232"
     },
     {
      "id": "pool1",
@@ -1132,7 +1132,7 @@
        "T": 6
       }
      },
-     "label": "stage 1 \u00b7 16\u219224 /2"
+     "label": "stage 1, 16\u219224 /2"
     },
     {
      "id": "stage1_res",
@@ -1145,7 +1145,7 @@
        "T": 6
       }
      },
-     "label": "stage 1 \u00b7 1\u00d7 residual 24"
+     "label": "stage 1, 1\u00d7 residual 24"
     },
     {
      "id": "stage2",
@@ -1159,7 +1159,7 @@
        "T": 6
       }
      },
-     "label": "stage 2 \u00b7 24\u219232 /2"
+     "label": "stage 2, 24\u219232 /2"
     },
     {
      "id": "stage2_res",
@@ -1172,7 +1172,7 @@
        "T": 6
       }
      },
-     "label": "stage 2 \u00b7 2\u00d7 residual 32"
+     "label": "stage 2, 2\u00d7 residual 32"
     },
     {
      "id": "stage3",
@@ -1186,7 +1186,7 @@
        "T": 6
       }
      },
-     "label": "stage 3 \u00b7 32\u219264 /2"
+     "label": "stage 3, 32\u219264 /2"
     },
     {
      "id": "stage3_res",
@@ -1199,7 +1199,7 @@
        "T": 6
       }
      },
-     "label": "stage 3 \u00b7 3\u00d7 residual 64"
+     "label": "stage 3, 3\u00d7 residual 64"
     },
     {
      "id": "stage4",
@@ -1213,7 +1213,7 @@
        "T": 6
       }
      },
-     "label": "stage 4 \u00b7 64\u219296"
+     "label": "stage 4, 64\u219296"
     },
     {
      "id": "stage4_res",
@@ -1226,7 +1226,7 @@
        "T": 6
       }
      },
-     "label": "stage 4 \u00b7 2\u00d7 residual 96"
+     "label": "stage 4, 2\u00d7 residual 96"
     },
     {
      "id": "stage5",
@@ -1240,7 +1240,7 @@
        "T": 6
       }
      },
-     "label": "stage 5 \u00b7 96\u2192160 /2"
+     "label": "stage 5, 96\u2192160 /2"
     },
     {
      "id": "stage5_res",
@@ -1253,7 +1253,7 @@
        "T": 6
       }
      },
-     "label": "stage 5 \u00b7 2\u00d7 residual 160"
+     "label": "stage 5, 2\u00d7 residual 160"
     },
     {
      "id": "stage6",
@@ -1267,7 +1267,7 @@
        "T": 6
       }
      },
-     "label": "stage 6 \u00b7 160\u2192320"
+     "label": "stage 6, 160\u2192320"
     },
     {
      "id": "head",
@@ -4077,7 +4077,7 @@
         "qk_norm": "l2",
         "chunk": "$chunk"
        },
-       "label": "layer 0 \u00b7 RoPE, chunked"
+       "label": "layer 0, RoPE, chunked"
       },
       {
        "id": "res0a",
@@ -4130,7 +4130,7 @@
         "qk_norm": "l2",
         "chunk": "$chunk"
        },
-       "label": "layer 1 \u00b7 RoPE, chunked"
+       "label": "layer 1, RoPE, chunked"
       },
       {
        "id": "res1a",
@@ -4183,7 +4183,7 @@
         "qk_norm": "l2",
         "chunk": "$chunk"
        },
-       "label": "layer 2 \u00b7 RoPE, chunked"
+       "label": "layer 2, RoPE, chunked"
       },
       {
        "id": "res2a",
@@ -4233,7 +4233,7 @@
         "o_bias": false,
         "nope_temp": true
        },
-       "label": "layer 3 \u00b7 NoPE, global"
+       "label": "layer 3, NoPE, global"
       },
       {
        "id": "res3a",
@@ -4626,7 +4626,7 @@
        "theta": 10000.0
       }
      },
-     "label": "prelude \u00b7 2 layers"
+     "label": "prelude, 2 layers"
     },
     {
      "id": "core",
@@ -4650,7 +4650,7 @@
        "theta": 10000.0
       }
      },
-     "label": "core \u00b7 looped, 4\u201316 steps in training"
+     "label": "core, looped, 4\u201316 steps in training"
     },
     {
      "id": "coda",
@@ -4666,7 +4666,7 @@
        "theta": 10000.0
       }
      },
-     "label": "coda \u00b7 2 layers"
+     "label": "coda, 2 layers"
     },
     {
      "id": "norm",
@@ -4969,7 +4969,7 @@
         "dim": "$D",
         "heads": "$H"
        },
-       "label": "layer 0 \u00b7 Gated DeltaNet"
+       "label": "layer 0, Gated DeltaNet"
       },
       {
        "id": "res0",
@@ -5012,7 +5012,7 @@
         "dim": "$D",
         "heads": "$H"
        },
-       "label": "layer 1 \u00b7 Gated DeltaNet"
+       "label": "layer 1, Gated DeltaNet"
       },
       {
        "id": "res1",
@@ -5055,7 +5055,7 @@
         "dim": "$D",
         "heads": "$H"
        },
-       "label": "layer 2 \u00b7 Gated DeltaNet"
+       "label": "layer 2, Gated DeltaNet"
       },
       {
        "id": "res2",
@@ -5106,7 +5106,7 @@
         "qk_norm": "rms",
         "gate": "elementwise"
        },
-       "label": "layer 3 \u00b7 gated attention"
+       "label": "layer 3, gated attention"
       },
       {
        "id": "res3",
@@ -5826,7 +5826,7 @@
  },
  {
   "id": "vqvae_mnist",
-  "name": "VQ-VAE \u00b7 MNIST",
+  "name": "VQ-VAE on MNIST",
   "kind": "model",
   "category": "generative",
   "doc": "van den Oord et al. 2017: conv encoder, 512-code codebook, straight-through, conv decoder.",
@@ -5834,7 +5834,7 @@
   "source": "",
   "graph": {
    "schema": 1,
-   "name": "VQ-VAE \u00b7 MNIST",
+   "name": "VQ-VAE on MNIST",
    "nodes": [
     {
      "id": "x",
@@ -5909,7 +5909,7 @@
       "dim": 64,
       "beta": 0.25
      },
-     "label": "codebook \u00b7 512 codes"
+     "label": "codebook, 512 codes"
     },
     {
      "id": "channels_first",
@@ -6023,7 +6023,7 @@
  },
  {
   "id": "ddpm_mnist",
-  "name": "DDPM denoiser \u00b7 MNIST",
+  "name": "DDPM denoiser on MNIST",
   "kind": "model",
   "category": "generative",
   "doc": "Ho et al. 2020: noise images at a random step, predict the noise from (x_t, t).",
@@ -6031,7 +6031,7 @@
   "source": "",
   "graph": {
    "schema": 1,
-   "name": "DDPM denoiser \u00b7 MNIST",
+   "name": "DDPM denoiser on MNIST",
    "nodes": [
     {
      "id": "x",
@@ -6175,7 +6175,7 @@
  },
  {
   "id": "vae_mnist",
-  "name": "VAE \u00b7 MNIST",
+  "name": "VAE on MNIST",
   "kind": "model",
   "category": "generative",
   "doc": "Kingma & Welling 2013: Gaussian latent, reparameterisation, BCE + KL.",
@@ -6183,7 +6183,7 @@
   "source": "",
   "graph": {
    "schema": 1,
-   "name": "VAE \u00b7 MNIST",
+   "name": "VAE on MNIST",
    "nodes": [
     {
      "id": "x",
@@ -6898,7 +6898,7 @@
       "qk_norm": "l2",
       "chunk": "$chunk"
      },
-     "label": "layer 0 \u00b7 RoPE, chunked"
+     "label": "layer 0, RoPE, chunked"
     },
     {
      "id": "res0a",
@@ -6951,7 +6951,7 @@
       "qk_norm": "l2",
       "chunk": "$chunk"
      },
-     "label": "layer 1 \u00b7 RoPE, chunked"
+     "label": "layer 1, RoPE, chunked"
     },
     {
      "id": "res1a",
@@ -7004,7 +7004,7 @@
       "qk_norm": "l2",
       "chunk": "$chunk"
      },
-     "label": "layer 2 \u00b7 RoPE, chunked"
+     "label": "layer 2, RoPE, chunked"
     },
     {
      "id": "res2a",
@@ -7054,7 +7054,7 @@
       "o_bias": false,
       "nope_temp": true
      },
-     "label": "layer 3 \u00b7 NoPE, global"
+     "label": "layer 3, NoPE, global"
     },
     {
      "id": "res3a",
@@ -8296,7 +8296,7 @@
       "dim": "$D",
       "heads": "$H"
      },
-     "label": "layer 0 \u00b7 Gated DeltaNet"
+     "label": "layer 0, Gated DeltaNet"
     },
     {
      "id": "res0",
@@ -8339,7 +8339,7 @@
       "dim": "$D",
       "heads": "$H"
      },
-     "label": "layer 1 \u00b7 Gated DeltaNet"
+     "label": "layer 1, Gated DeltaNet"
     },
     {
      "id": "res1",
@@ -8382,7 +8382,7 @@
       "dim": "$D",
       "heads": "$H"
      },
-     "label": "layer 2 \u00b7 Gated DeltaNet"
+     "label": "layer 2, Gated DeltaNet"
     },
     {
      "id": "res2",
@@ -8433,7 +8433,7 @@
       "qk_norm": "rms",
       "gate": "elementwise"
      },
-     "label": "layer 3 \u00b7 gated attention"
+     "label": "layer 3, gated attention"
     },
     {
      "id": "res3",

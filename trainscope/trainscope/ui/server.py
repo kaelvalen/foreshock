@@ -361,7 +361,7 @@ def make_router(resolve: RunResolver, list_runs: RunLister) -> APIRouter:
         # Routing/addressing concentration series per run (MoE & addressor):
         # per step, the max share across all recorded blocks. This is the
         # architecture-aware detector's signal, so multi-run comparison can
-        # ask "which runs concentrated" — not just "which runs blew up".
+        # ask "which runs concentrated" as well as "which runs blew up".
         concentration_series: dict[str, list[dict[str, Any]]] = {}
         for n in names:
             moe_rows = await read_arrow(by_name[n] / "moe.arrow")
@@ -515,8 +515,8 @@ def make_router(resolve: RunResolver, list_runs: RunLister) -> APIRouter:
 
         # Discriminant traits: a config field where every run in the cluster
         # shares a value that no stable (unclustered) run has. Mirrors the
-        # compare endpoint's common-cause rule — numeric/bool only, names and
-        # free-text fields are noise — but scoped to the cluster, so "why did
+        # compare endpoint's common-cause rule: numeric/bool only, names and
+        # free-text fields are noise. Scoped to the cluster, so "why did
         # THIS failure mode blow up and not the stable runs" is answerable
         # without selecting runs by hand.
         def _discriminant_traits(member_names: list[str]) -> list[dict[str, Any]]:
@@ -642,7 +642,7 @@ def make_router(resolve: RunResolver, list_runs: RunLister) -> APIRouter:
     ) -> dict[str, Any]:
         """Find the most instructive comparison for an exploding run.
 
-        For a run with a fired signal, locate the *nearest stable* run — the
+        For a run with a fired signal, locate the *nearest stable* run: the
         run with no fired signals whose flattened config is closest to the
         query run's. The pair answers "what variable made this run blow up
         when an otherwise identical run did not": the config diff is small
@@ -793,7 +793,7 @@ def make_router(resolve: RunResolver, list_runs: RunLister) -> APIRouter:
         (or wherever the user pointed --output). This endpoint reads it and
         maps each skipped batch index onto the training steps that consumed
         that batch (via ``batch_index`` in global.arrow), so the UI can show
-        *which steps the replay will skip* — not just which batch indices.
+        *which steps the replay will skip* as well as the batch indices.
         Returns empty lists when no replay config exists.
         """
         rp = _rp(run)
@@ -1045,7 +1045,7 @@ def make_router(resolve: RunResolver, list_runs: RunLister) -> APIRouter:
             )
 
             # Poll continuously rather than branching once on "is this run live
-            # right now" — a run that hasn't written global.arrow yet (e.g. the
+            # right now": a run that hasn't written global.arrow yet (e.g. the
             # browser connected the instant the server started, before the
             # first training step landed) must not get stuck forever on a
             # heartbeat-only path once it does go live.

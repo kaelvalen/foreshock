@@ -89,7 +89,7 @@ class MLP(nn.Module):
 
 GATED_MLP = '''
 class GatedMLP(nn.Module):
-    """down(act(gate(x)) · up(x)) — SwiGLU with act=silu."""
+    """down(act(gate(x)) · up(x)); SwiGLU when act=silu."""
 
     def __init__(self, dim: int, hidden: int, out: int, act: str = "silu", bias: bool = False):
         super().__init__()

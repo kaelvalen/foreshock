@@ -9,7 +9,7 @@
 
 trainscope lives in the [Weightsmith](https://github.com/kaelvalen/weightsmith) repository (`trainscope/`) and records every Weightsmith run; it is still a standalone package for any PyTorch, Hugging Face or Lightning training loop.
 
-When a loss spike hits, you know *that* it happened — trainscope tells you *why*. It records per-layer gradients, weight distributions, activation statistics, and optimizer state at every training step, then serves a browser UI to scrub back through the event.
+It records per-layer gradients, weights, activation statistics and optimizer state while you train. After a loss spike it names the layer that broke first and shows the steps before it in a browser UI.
 
 ```bash
 pip install trainscope
@@ -35,21 +35,16 @@ trainscope demo   # trains 4 tiny runs (~10 s on CPU), 2 of which diverge, and o
 
 ## Why trainscope?
 
-Loss spikes in large language model training are expensive. Existing tools log aggregates; trainscope logs the *mechanism*:
+A loss curve shows that a run failed. By the time it does, the failure has reached every layer, so the curve cannot say where it began. trainscope keeps the per-layer record that can:
 
-- **CUSUM Change-Point Detection**: Catches subtle, persistent loss drifts ($0.10\sigma - 0.25\sigma$ per step). Verified on real training: in an organic mini-GPT-2/wikitext-2 loss explosion, CUSUM fired 9–11 steps (mean 9.7) before the loss diverged (see `scripts/verify_cusum_early_warning.py`).
-- **Expert-utilization drift detection (MoE)**: For Mixtral-style models (any module named `router`), trainscope records per-expert routing shares and can detect routing *concentration* — one expert dominating token routing — 4–12 steps before loss divergence (see `scripts/verify_expert_collapse_signal.py` and the `expert_utilization_drift` detector). The Routing & addressing view plots per-expert shares over time.
-- **Addressor-concentration drift (memory-augmented)**: For models with an `addressor` module (softmax addressing over a memory bank), the `addressor_concentration_drift` detector flags slot-share concentration — the addressor locking onto one slot — 7–11 steps before loss divergence (see `scripts/verify_addressor_collapse_signal.py`). Same view renders per-slot shares.
-- **Activation kurtosis**: Excess kurtosis of per-block activations rises before divergence. Verified on the same organic mini-GPT-2/wikitext-2 scenario as the CUSUM claim: kurtosis crossed its robust 3σ baseline margin (σ = 1.4826·MAD) 15–17 steps (mean 16.0, 3/3 seeds) before loss divergence — *earlier* than CUSUM's 9–11 step detection (see `scripts/verify_kurtosis_early_warning.py`). Note this supersedes the earlier "1–5 steps" estimate, which was not reproduced; kurtosis leads by more than CUSUM, not less.
-- **Chronological Spike Story Cascade**: Traces failure cascades chronologically (`Loss Shift` → `Gradient Explosion` → `NaN Collapse`) to isolate root causes instead of terminal symptoms.
-- **Gradient L2 norms**: Per-layer breakdowns show exactly which transformer block initiated the update instability.
-- **Run behavior clustering**: Runs are grouped by their early-warning signal signature; each cluster reports its typical early-warning lead, the config traits its members share that stable runs do not, the common-fate loss band, and a nearest-stable-run counterexample — "why did THESE runs blow up and not the others".
-- **Post-mortem reports**: `trainscope report` turns a run (or a whole runs root) into a markdown/JSON case file with the spike story, fired signals, and cluster summary.
-- **Replay planning**: `trainscope replay` writes a `replay_config.json`; the Replay view shows exactly which training steps its skip list maps to.
-- **Remote storage**: Run trees on `s3://`/`gs://` are readable by the UI and CLI via fsspec materialization.
-- **WandB Zero-Config Integration**: Auto-detects active `wandb.run` sessions for passive logging, with opt-in alerting (`integrations={"wandb": {"alerts": True}}`).
-- **Weight histograms + KL divergence**: Compare parameter distributions before and after the spike.
-- **RNG state + optional checkpoint**: At the spike step for exact replay.
+- **What broke first.** The size of every weight and activation for the last 64 steps is kept on the device and written out when the loss spikes or becomes NaN. `trainscope.core.flight.what_broke_first` reads it and names the weight, layer, input batch or learning rate that jumped first. In Weightsmith's benchmark it was right in 145 of 152 injected failures (`scripts/bench_diagnosis.py` in the repository).
+- **Loss change-point detection (CUSUM).** Catches small, lasting drifts ($0.10\sigma - 0.25\sigma$ per step). In a mini-GPT-2/wikitext-2 loss explosion it fired 9–11 steps before the loss diverged (mean 9.7, `scripts/verify_cusum_early_warning.py`).
+- **Activation kurtosis.** In the same scenario, excess kurtosis left its 3σ baseline 15–17 steps before divergence (mean 16.0, 3 of 3 seeds, `scripts/verify_kurtosis_early_warning.py`), earlier than CUSUM.
+- **Expert utilization (MoE).** For modules named `router`, records the share of tokens each expert gets. One expert taking over the routing was detected 4–12 steps before divergence (`expert_utilization_drift`, `scripts/verify_expert_collapse_signal.py`).
+- **Addressor concentration (memory-augmented models).** The same for an `addressor` module that locks onto one memory slot, 7–11 steps before divergence (`addressor_concentration_drift`, `scripts/verify_addressor_collapse_signal.py`).
+- **Several runs together.** Runs are grouped by the signals that fired. Each group lists the settings its members share and stable runs do not, and the nearest stable run.
+- **Reports and replay.** `trainscope report` writes a run, or a folder of runs, as Markdown or JSON. `trainscope replay` writes a config that skips the steps you choose; RNG state is saved at each spike, and a checkpoint if you ask for one.
+- **Integrations.** Runs on `s3://` and `gs://` open in the UI through fsspec. An active `wandb.run` is logged to without configuration; alerts are opt-in (`integrations={"wandb": {"alerts": True}}`).
 
 All data is written to Arrow files (locally or to a remote store via fsspec); the UI is a lightweight standalone FastAPI server with uPlot charts (the whole UI is ~100 KB of gzipped JS) and incremental WebSocket live streaming for loss, spikes, layers, and MoE routing shares.
 
@@ -134,10 +129,10 @@ spike.
   (TrainScope does not clip gradients itself; `grad_norm_after_clip` mirrors
   `grad_norm_before_clip` unless you clip externally and pass the real post-clip
   norm via `step(..., grad_norm_after_clip=...)`)
-- Anomaly score (`spike_score`) from the configured detector — CUSUM
+- Anomaly score (`spike_score`) from the configured detector: CUSUM
   change-point by default, or Z-score/percentile if configured via
   `detector=`. Only the active detector's score is recorded per step.
-- Adam second-moment (`v`) norm — stale momentum indicator
+- Adam second-moment (`v`) norm, which shows stale momentum
 - Step time, batch index
 - CPU/CUDA memory usage when `track_memory=True`
 
@@ -280,12 +275,12 @@ TrainScopeConfig(
 
 ### Notable options
 
-- **`device`** — `None` (default) computes metrics on the device each tensor lives on; set `"cpu"` to offload. Before this release `None` meant CPU, which on a GPU copied every parameter, gradient and activation to the host each step.
-- **`detector`** — Selects the anomaly detector: `detector="changepoint"` (default, CUSUM) or `detector={"name": "z_score", "threshold": 3.5}` for the rolling z-score. Detector thresholds live inside this dict — there is no top-level `spike_threshold` since 1.0, because each detector's threshold is on a different scale (CUSUM's cumulative-sum decision threshold vs. a raw z-score cutoff). Architecture-aware detectors: `expert_utilization_drift` (default threshold 0.85, routing concentration in MoE models) and `addressor_concentration_drift` (default threshold 0.6, slot concentration in memory-augmented models).
-- **`checkpoint_on_spike`** — Save `model.state_dict()` (and optimizer state if available) on spike. `True` writes `checkpoints/{step}.pt`; a string is a `{step}` path template.
-- **`rng_every_n_steps`** — Save RNG state periodically in addition to spike steps.
-- **`resume`** — Append to existing Arrow files instead of overwriting.
-- **`storage_uri`** — Write to a remote store (`s3://`, `gs://`, `az://`, `file://`) via fsspec instead of the local `DiskWriter`. Remote objects are rewritten on the compaction cadence (no native append), so remote artifacts lag by up to `compaction_every_n_steps` steps.
+- **`device`**: `None` (default) computes metrics on the device each tensor lives on; set `"cpu"` to offload. Before this release `None` meant CPU, which on a GPU copied every parameter, gradient and activation to the host each step.
+- **`detector`**: Selects the anomaly detector: `detector="changepoint"` (default, CUSUM) or `detector={"name": "z_score", "threshold": 3.5}` for the rolling z-score. Detector thresholds live inside this dict; there is no top-level `spike_threshold` since 1.0, because each detector's threshold is on a different scale (CUSUM's cumulative-sum decision threshold vs. a raw z-score cutoff). Architecture-aware detectors: `expert_utilization_drift` (default threshold 0.85, routing concentration in MoE models) and `addressor_concentration_drift` (default threshold 0.6, slot concentration in memory-augmented models).
+- **`checkpoint_on_spike`**: Save `model.state_dict()` (and optimizer state if available) on spike. `True` writes `checkpoints/{step}.pt`; a string is a `{step}` path template.
+- **`rng_every_n_steps`**: Save RNG state periodically in addition to spike steps.
+- **`resume`**: Append to existing Arrow files instead of overwriting.
+- **`storage_uri`**: Write to a remote store (`s3://`, `gs://`, `az://`, `file://`) via fsspec instead of the local `DiskWriter`. Remote objects are rewritten on the compaction cadence (no native append), so remote artifacts lag by up to `compaction_every_n_steps` steps.
 
 ## Storage layout
 
@@ -299,6 +294,7 @@ trainscope_runs/<run-name>/
     plugin_metrics.arrow               plugin metric rows (step, plugin, metric, value)
     spikes/spike_step_<N>.arrow        global window around spike N
     spikes/spike_step_<N>_layers/      per-layer data for that window
+    flight/<N>.json                    size of every weight and activation, the 64 steps before a failure
     rng_states/step_<N>.pkl            RNG state for replay
     checkpoints/<N>.pt                 model checkpoint on spike (optional)
 ```
@@ -309,11 +305,11 @@ Estimated storage: ~10 MB/step at full resolution for a 1B-parameter model. The 
 
 Starting with 1.0.0, trainscope follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html) with a *defined surface*:
 
-- **Python API (stable contract)** — `TrainScope`, `TrainScopeConfig`, `load_config`, `StopTraining`, and the `trainscope.*` import paths. Breaking changes to these (renames, removed parameters, changed semantics) only land in major releases. `StopTraining.spike_score` is the canonical attribute; `z_score` remains as a deprecated alias.
-- **Config surface (stable contract)** — All `TrainScopeConfig` fields, their defaults, and the `TRAINSCOPE_*` / YAML / JSON loading conventions. Detector thresholds are configured per-detector (e.g. `detector={"name": "z_score", "threshold": 3.5}`); there is no top-level `spike_threshold` since 1.0.
-- **Arrow file format (additive only within a major version)** — `global.arrow`, layer and spike-window files, and `meta.json`/`manifest.json`. Adding a new nullable field is a minor release; removing a field or changing an existing field's type or semantics requires a major release. Writers may add columns; readers must tolerate columns they do not know about. Plugins already get their own table (`PLUGIN_METRICS_SCHEMA`), so new metric surfaces should extend that rather than reshuffle the core schema.
-- **HTTP/WebSocket API (not a public contract)** — The `/api/*` endpoints and `/ws` WebSocket are implementation details of the bundled UI. They are versioned implicitly by the trainscope release and may change shape in minor releases; do not build external clients against them. The [browser UI](#browser-ui) is the only supported consumer.
-- **Plugins** — Detector plugins must subclass `AnomalyDetector` and implement `update(loss) -> float | None` plus `warmup`; metric plugins subclass `MetricPlugin` with a `name` ClassVar and `compute(model, optimizer, step) -> dict[str, float]`, writing rows to the plugin-metrics table (`PLUGIN_METRICS_SCHEMA`: `step`, `plugin`, `metric`, `value`). This surface is frozen (contract-tested in `tests/test_plugin_contract.py`); adding a plugin hook is a minor release, changing the existing methods or table columns requires a major release.
+- **Python API (stable contract)**: `TrainScope`, `TrainScopeConfig`, `load_config`, `StopTraining`, and the `trainscope.*` import paths. Breaking changes to these (renames, removed parameters, changed semantics) only land in major releases. `StopTraining.spike_score` is the canonical attribute; `z_score` remains as a deprecated alias.
+- **Config surface (stable contract)**: All `TrainScopeConfig` fields, their defaults, and the `TRAINSCOPE_*` / YAML / JSON loading conventions. Detector thresholds are configured per-detector (e.g. `detector={"name": "z_score", "threshold": 3.5}`); there is no top-level `spike_threshold` since 1.0.
+- **Arrow file format (additive only within a major version)**: `global.arrow`, layer and spike-window files, and `meta.json`/`manifest.json`. Adding a new nullable field is a minor release; removing a field or changing an existing field's type or semantics requires a major release. Writers may add columns; readers must tolerate columns they do not know about. Plugins already get their own table (`PLUGIN_METRICS_SCHEMA`), so new metric surfaces should extend that rather than reshuffle the core schema.
+- **HTTP/WebSocket API (not a public contract)**: The `/api/*` endpoints and `/ws` WebSocket are implementation details of the bundled UI. They are versioned implicitly by the trainscope release and may change shape in minor releases; do not build external clients against them. The [browser UI](#browser-ui) is the only supported consumer.
+- **Plugins**: Detector plugins must subclass `AnomalyDetector` and implement `update(loss) -> float | None` plus `warmup`; metric plugins subclass `MetricPlugin` with a `name` ClassVar and `compute(model, optimizer, step) -> dict[str, float]`, writing rows to the plugin-metrics table (`PLUGIN_METRICS_SCHEMA`: `step`, `plugin`, `metric`, `value`). This surface is frozen (contract-tested in `tests/test_plugin_contract.py`); adding a plugin hook is a minor release, changing the existing methods or table columns requires a major release.
 
 Anything not listed here (integration helper details, CLI output formatting) is considered internal.
 

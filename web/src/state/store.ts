@@ -248,7 +248,7 @@ export const useStore = create<State>((set, get) => {
       if (!e) return;
       set({ past: past.slice(0, -1), future: [...future, e], project: { ...get().project, active: e.variant } });
       setGraph(e.variant, e.before);
-      get().notify(`undo · ${e.label}`);
+      get().notify(`undo: ${e.label}`);
     },
 
     redo: () => {
@@ -257,7 +257,7 @@ export const useStore = create<State>((set, get) => {
       if (!e) return;
       set({ future: future.slice(0, -1), past: [...past, e], project: { ...get().project, active: e.variant } });
       setGraph(e.variant, e.after);
-      get().notify(`redo · ${e.label}`);
+      get().notify(`redo: ${e.label}`);
     },
 
     select: (ids, edges = []) => {
@@ -491,19 +491,19 @@ export const useStore = create<State>((set, get) => {
       const fresh = r && r.graphKey === graphKey(g);
       const ok = fresh ? r!.analysis.ok : get().local.ok;
       if (!ok) {
-        get().notify("graph does not validate — fix the marked ports first", true);
+        get().notify("graph does not validate; fix the marked ports first", true);
         return;
       }
       try {
         const job = get().job();
         const rec = await api.createRun({ graph: g, data: job.data, train: opts?.train ?? job.train, init: job.init ?? {}, project: project.slug,
-          variant: project.active, name: opts?.name ?? `${project.name} · ${project.active}` });
+          variant: project.active, name: opts?.name ?? `${project.name}/${project.active}` });
         set({ activeRun: rec.id, runsTab: "metrics" });
         if (rec.existing) get().notify(`run ${rec.id.slice(0, 8)} already exists for this graph, config, data and seed`);
         get().watchRun(rec.id);
         await get().refreshRuns();
       } catch (e) {
-        const msg = e instanceof ApiError ? e.message : "daemon unreachable — start it with `weightsmith serve`";
+        const msg = e instanceof ApiError ? e.message : "daemon unreachable; start it with `weightsmith serve`";
         get().notify(msg, true);
       }
     },
@@ -516,7 +516,7 @@ export const useStore = create<State>((set, get) => {
       try {
         done = await api.goodnight({ graph: get().graph(), data: job.data, train: job.train, init: job.init ?? {}, steps });
       } catch (e) {
-        get().notify(e instanceof ApiError ? e.message : "daemon unreachable — start it with `weightsmith serve`", true);
+        get().notify(e instanceof ApiError ? e.message : "daemon unreachable; start it with `weightsmith serve`", true);
       }
       const { [key]: _, ...rest } = get().night;
       set({ night: done && done.verdict !== "stopped" ? { ...rest, [key]: done } : rest });

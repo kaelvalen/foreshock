@@ -4,6 +4,8 @@ __pycache__/
 .pytest_cache/
 web/node_modules/
 web/dist/
+# the canvas as the wheel carries it (scripts/build_wheel.sh)
+src/weightsmith/canvas/
 *.tsbuildinfo
 .mypy_cache/
 .ruff_cache/

@@ -9,8 +9,8 @@ already understands.
 
 Materialization is a one-shot sync, not a live mount: a remote run being
 written *right now* is a snapshot, not a streaming view (object stores
-offer no cheap append). For post-mortem inspection of completed runs — the
-primary multi-run use case — this is sufficient.
+offer no cheap append). For post-mortem inspection of completed runs, the
+primary multi-run use case, this is sufficient.
 """
 
 from __future__ import annotations

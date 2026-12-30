@@ -161,7 +161,7 @@ def llama4_group(**defaults) -> dict[str, Any]:
         attn = dict(dim="$D", heads="$H", kv_heads="$KV", causal=True, bias=False, o_bias=False)
         attn |= dict(rope=True, rope_theta="$theta", qk_norm="l2", chunk="$chunk") if rope else dict(nope_temp=True)
         b.add(f"norm{i}a", "RMSNorm", dim="$D", eps="$eps")
-        b.add(f"attn{i}", "Attention", label=f"layer {i} · {'RoPE, chunked' if rope else 'NoPE, global'}", **attn)
+        b.add(f"attn{i}", "Attention", label=f"layer {i}, {'RoPE, chunked' if rope else 'NoPE, global'}", **attn)
         b.residual(prev, f"attn{i}", f"res{i}a")
         b.add(f"norm{i}b", "RMSNorm", dim="$D", eps="$eps")
         b.add(f"moe{i}", "MoE", dim="$D", hidden="$F", num_experts="$E", top_k=1, router="sigmoid", shared_hidden="$F")
@@ -300,9 +300,9 @@ def hybrid_group(**defaults) -> dict[str, Any]:
     for i in range(4):
         b.add(f"norm{i}", "RMSNorm", dim="$D", eps="$eps")
         if i < 3:
-            b.add(f"mix{i}", "GatedDeltaNet", label=f"layer {i} · Gated DeltaNet", dim="$D", heads="$H")
+            b.add(f"mix{i}", "GatedDeltaNet", label=f"layer {i}, Gated DeltaNet", dim="$D", heads="$H")
         else:
-            b.add(f"mix{i}", "Attention", label="layer 3 · gated attention", dim="$D", heads="$H", kv_heads="$KV", causal=True, bias=False,
+            b.add(f"mix{i}", "Attention", label="layer 3, gated attention", dim="$D", heads="$H", kv_heads="$KV", causal=True, bias=False,
                   o_bias=False, rope=True, rotary_dim="$rotary", qk_norm="rms", gate="elementwise")
         b.chain(prev, f"norm{i}", f"mix{i}")
         prev = _swiglu_sublayer(b, b.residual(prev, f"mix{i}", f"res{i}"), str(i))
@@ -379,7 +379,7 @@ def mlp_mnist() -> Graph:
     b.add("loss", "CrossEntropy")
     b.chain("image", "fc1", "act", "drop", "fc2")
     b.wire("fc2", "loss.logits")
-    return b.graph("MLP · MNIST")
+    return b.graph("MLP on MNIST")
 
 
 def lenet5() -> Graph:
@@ -410,13 +410,13 @@ def resnet18(classes: int = 1000) -> Graph:
     b.add("bn1", "BatchNorm2d", features=64)
     b.add("relu", "ReLU")
     b.add("maxpool", "MaxPool2d", kernel_size=3, stride=2, padding=1)
-    b.add("layer1", "Subgraph", label="layer1 · 2× basic 64", graph="basic", repeat=2, args={"C": 64})
-    b.add("layer2_0", "Subgraph", label="layer2 · down 64→128", graph="basic_down", args={"Cin": 64, "C": 128})
-    b.add("layer2_1", "Subgraph", label="layer2 · basic 128", graph="basic", args={"C": 128})
-    b.add("layer3_0", "Subgraph", label="layer3 · down 128→256", graph="basic_down", args={"Cin": 128, "C": 256})
-    b.add("layer3_1", "Subgraph", label="layer3 · basic 256", graph="basic", args={"C": 256})
-    b.add("layer4_0", "Subgraph", label="layer4 · down 256→512", graph="basic_down", args={"Cin": 256, "C": 512})
-    b.add("layer4_1", "Subgraph", label="layer4 · basic 512", graph="basic", args={"C": 512})
+    b.add("layer1", "Subgraph", label="layer1, 2× basic 64", graph="basic", repeat=2, args={"C": 64})
+    b.add("layer2_0", "Subgraph", label="layer2, down 64→128", graph="basic_down", args={"Cin": 64, "C": 128})
+    b.add("layer2_1", "Subgraph", label="layer2, basic 128", graph="basic", args={"C": 128})
+    b.add("layer3_0", "Subgraph", label="layer3, down 128→256", graph="basic_down", args={"Cin": 128, "C": 256})
+    b.add("layer3_1", "Subgraph", label="layer3, basic 256", graph="basic", args={"C": 256})
+    b.add("layer4_0", "Subgraph", label="layer4, down 256→512", graph="basic_down", args={"Cin": 256, "C": 512})
+    b.add("layer4_1", "Subgraph", label="layer4, basic 512", graph="basic", args={"C": 512})
     b.add("avgpool", "AdaptiveAvgPool2d", output_size=1)
     b.add("flat", "Flatten")
     b.add("fc", "Linear", **{"in": 512, "out": classes})
@@ -435,7 +435,7 @@ def unet_small() -> Graph:
     b = Body()
     b.add("image", "Input", shape=["B", 1, 64, 64])
     for nid, cin, cout in (("enc1", 1, 32), ("enc2", 32, 64), ("bottleneck", 64, 128), ("dec2", 128, 64), ("dec1", 64, 32)):
-        b.add(nid, "Subgraph", label=f"{nid} · {cin}→{cout}", graph="double_conv", args={"Cin": cin, "Cout": cout})
+        b.add(nid, "Subgraph", label=f"{nid}, {cin}→{cout}", graph="double_conv", args={"Cin": cin, "Cout": cout})
     b.add("pool1", "MaxPool2d", kernel_size=2)
     b.add("pool2", "MaxPool2d", kernel_size=2)
     b.add("up2", "ConvTranspose2d", in_channels=128, out_channels=64)
@@ -582,7 +582,7 @@ def mpnet_base(train_triplets: bool = False) -> Graph:
     else:
         b.add("embedding", "Output", label="sentence embedding")
         b.chain("normalize", "embedding")
-    return b.graph("all-mpnet-base-v2" + (" · MNRL training" if train_triplets else ""),
+    return b.graph("all-mpnet-base-v2" + (" with MNRL training" if train_triplets else ""),
                    {"mpnet_layer": post_ln_block(rel_bias=True, masked=True, eps=1e-5)})
 
 
@@ -645,10 +645,10 @@ def recurrent_depth_lm() -> Graph:
     args = {"D": dim, "H": 8, "KV": 8, "F": 1536, "theta": 10000.0}
     b.add("tokens", "Input", shape=["B", "T"], dtype="i64", field="x")
     b.add("embed", "Embedding", num=vocab, dim=dim)
-    b.add("prelude", "Subgraph", label="prelude · 2 layers", graph="layer", repeat=2, args=args)
-    b.add("core", "Subgraph", label="core · looped, 4–16 steps in training", graph="layer", repeat=16, tie_weights=True, inject=True,
+    b.add("prelude", "Subgraph", label="prelude, 2 layers", graph="layer", repeat=2, args=args)
+    b.add("core", "Subgraph", label="core, looped, 4–16 steps in training", graph="layer", repeat=16, tie_weights=True, inject=True,
           repeat_train=[4, 16], grad_last=8, exit_tol=0.001, args=args)
-    b.add("coda", "Subgraph", label="coda · 2 layers", graph="layer", repeat=2, args=args)
+    b.add("coda", "Subgraph", label="coda, 2 layers", graph="layer", repeat=2, args=args)
     b.add("norm", "RMSNorm", dim=dim, eps=1e-5)
     b.chain("tokens", "embed")
     b.wire("embed", "prelude.x")
@@ -701,7 +701,7 @@ def vae_mnist() -> Graph:
     b.wire("x", "recon_loss.target")
     b.wire("mu", "kl.mu")
     b.wire("logvar", "kl.logvar")
-    return b.graph("VAE · MNIST")
+    return b.graph("VAE on MNIST")
 
 
 def mobilenet_v2(classes: int = 1000) -> Graph:
@@ -720,12 +720,12 @@ def mobilenet_v2(classes: int = 1000) -> Graph:
     prev, cin = "b0_bn2", 16
     for i, (t, c, n, st) in enumerate([(6, 24, 2, 2), (6, 32, 3, 2), (6, 64, 4, 2), (6, 96, 3, 1), (6, 160, 3, 2), (6, 320, 1, 1)], 1):
         nid = f"stage{i}"
-        b.add(nid, "Subgraph", label=f"stage {i} · {cin}→{c}" + (f" /{st}" if st > 1 else ""), graph="ir_proj", args={"Cin": cin, "Cout": c, "S": st, "T": t})
+        b.add(nid, "Subgraph", label=f"stage {i}, {cin}→{c}" + (f" /{st}" if st > 1 else ""), graph="ir_proj", args={"Cin": cin, "Cout": c, "S": st, "T": t})
         b.wire(prev, f"{nid}.x")
         prev = f"{nid}.out"
         if n > 1:
             rid = f"stage{i}_res"
-            b.add(rid, "Subgraph", label=f"stage {i} · {n - 1}× residual {c}", graph="ir", repeat=n - 1, args={"C": c, "T": t})
+            b.add(rid, "Subgraph", label=f"stage {i}, {n - 1}× residual {c}", graph="ir", repeat=n - 1, args={"C": c, "T": t})
             b.wire(prev, f"{rid}.x")
             prev = f"{rid}.out"
         cin = c
@@ -751,7 +751,7 @@ def vqvae_mnist() -> Graph:
     b.add("enc2_act", "ReLU")
     b.add("to_latent", "Conv2d", label="to code space", in_channels=64, out_channels=64, kernel_size=1, padding=0)
     b.add("channels_last", "Permute", dims=[0, 2, 3, 1])
-    b.add("vq", "VectorQuantizer", label="codebook · 512 codes", codes=512, dim=64, beta=0.25)
+    b.add("vq", "VectorQuantizer", label="codebook, 512 codes", codes=512, dim=64, beta=0.25)
     b.add("channels_first", "Permute", dims=[0, 3, 1, 2])
     b.add("dec1", "ConvTranspose2d", in_channels=64, out_channels=32, kernel_size=4, stride=2, padding=1)
     b.add("dec1_act", "ReLU")
@@ -764,7 +764,7 @@ def vqvae_mnist() -> Graph:
     b.wire("dec2", "recon.pred")
     b.wire("x", "recon.target")
     b.wire("vq.commit", "commit.in")
-    return b.graph("VQ-VAE · MNIST")
+    return b.graph("VQ-VAE on MNIST")
 
 
 def ddpm_mnist() -> Graph:
@@ -789,7 +789,7 @@ def ddpm_mnist() -> Graph:
     b.chain("cond", "act1", "mid", "act2", "eps")
     b.wire("eps", "loss.pred")
     b.wire("diffuse.noise", "loss.target")
-    return b.graph("DDPM denoiser · MNIST")
+    return b.graph("DDPM denoiser on MNIST")
 
 
 def seq2seq_transformer() -> Graph:
@@ -836,7 +836,7 @@ class Template:
 
 
 MODELS = [
-    Template("mlp_mnist", "MLP · MNIST", "model", "vision", "Two-layer perceptron for 28×28 digits.", mlp_mnist),
+    Template("mlp_mnist", "MLP on MNIST", "model", "vision", "Two-layer perceptron for 28×28 digits.", mlp_mnist),
     Template("lenet5", "LeNet-5", "model", "vision", "LeCun et al. 1998: conv-pool-conv-pool and three dense layers.", lenet5, 61_706, "LeCun et al. 1998"),
     Template("resnet18", "ResNet-18", "model", "vision", "He et al. 2015: 4 stages of basic residual blocks, 224×224, 1000 classes.", resnet18, 11_689_512, "torchvision resnet18"),
     Template("unet_small", "U-Net (small)", "model", "vision", "Encoder-decoder with skip connections for segmentation masks.", unet_small),
@@ -858,9 +858,9 @@ MODELS = [
              "Qwen3-Next pattern: 16 layers, 3 of every 4 Gated DeltaNet (linear time), every 4th gated attention.", hybrid_deltanet_lm),
     Template("lstm_classifier", "BiLSTM classifier", "model", "sequence", "Embedding → 2-layer bidirectional LSTM → final state → classes.", lstm_classifier),
     Template("seq2seq", "Transformer (Vaswani base)", "model", "sequence", "Vaswani et al. 2017: 6+6 layers, d=512, cross-attention, sinusoidal positions.", seq2seq_transformer),
-    Template("vqvae_mnist", "VQ-VAE · MNIST", "model", "generative", "van den Oord et al. 2017: conv encoder, 512-code codebook, straight-through, conv decoder.", vqvae_mnist),
-    Template("ddpm_mnist", "DDPM denoiser · MNIST", "model", "generative", "Ho et al. 2020: noise images at a random step, predict the noise from (x_t, t).", ddpm_mnist),
-    Template("vae_mnist", "VAE · MNIST", "model", "generative", "Kingma & Welling 2013: Gaussian latent, reparameterisation, BCE + KL.", vae_mnist),
+    Template("vqvae_mnist", "VQ-VAE on MNIST", "model", "generative", "van den Oord et al. 2017: conv encoder, 512-code codebook, straight-through, conv decoder.", vqvae_mnist),
+    Template("ddpm_mnist", "DDPM denoiser on MNIST", "model", "generative", "Ho et al. 2020: noise images at a random step, predict the noise from (x_t, t).", ddpm_mnist),
+    Template("vae_mnist", "VAE on MNIST", "model", "generative", "Kingma & Welling 2013: Gaussian latent, reparameterisation, BCE + KL.", vae_mnist),
 ]
 
 BLOCKS = [
