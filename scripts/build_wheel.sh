@@ -7,6 +7,8 @@ OUT=$(realpath -m "${1:-dist}")
 (cd web && pnpm install --frozen-lockfile --silent && pnpm exec vite build --outDir ../src/foreshock/canvas --emptyOutDir >/dev/null)
 # a clone keeps serving web/dist, so the copy must not outlive the build
 trap 'rm -rf src/foreshock/canvas' EXIT
+# PyPI shows the README without the repository around it
+if grep -nE '(src|srcset)="[^h]|\]\([^h#]' README.md; then echo "README.md: use full addresses, relative ones break on PyPI" >&2; exit 1; fi
 uv build --package foreshock -o "$OUT"
 python3 - "$OUT" <<'PY'
 import sys, zipfile
