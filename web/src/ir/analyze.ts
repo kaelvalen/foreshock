@@ -48,9 +48,6 @@ const ADAPT_DEFAULTS: Record<string, Partial<Adapt>> = {
 
 export const adaptDefaults = (kind: string): Partial<Adapt> => ({ ...(ADAPT_DEFAULTS[kind] ?? {}) });
 
-// integer parameters that may be negative (Python-style indexing from the end)
-const SIGNED_PARAMS = new Set(["dim", "start_dim", "end_dim", "dim0", "dim1", "index", "start", "end", "ignore_index", "pad"]);
-
 const KEYWORDS = new Set(
   "False None True and as assert async await break class continue def del elif else except finally for from global if import in is lambda nonlocal not or pass raise return try while with yield".split(
     " ",
@@ -127,7 +124,7 @@ function checkParams(n: Node, issues: Issue[]): boolean {
       ok = false;
     };
     if (p.kind === "int" && !Number.isInteger(v)) bad("param_type", `'${k}' must be an integer`);
-    else if (p.kind === "int" && !SIGNED_PARAMS.has(k) && v < 0) bad("param_value", `'${k}' must be ≥ 0`);
+    else if (p.kind === "int" && !p.signed && v < 0) bad("param_value", `'${k}' must be ≥ 0`);
     else if (p.kind === "float" && typeof v !== "number") bad("param_type", `'${k}' must be a number`);
     else if (p.kind === "bool" && typeof v !== "boolean") bad("param_type", `'${k}' must be true/false`);
     else if (p.kind === "choice" && p.choices && !p.choices.includes(v)) bad("param_value", `'${k}' must be one of ${p.choices.join(", ")}`);

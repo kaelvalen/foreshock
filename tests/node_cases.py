@@ -159,7 +159,6 @@ def cases() -> list[tuple[str, dict[str, Any]]]:
         ("model_mpnet_triplets", templates.mpnet_base(train_triplets=True)),
         ("loss_Triplet", loss("Triplet", {"anchor": (("B", 6), "f32"), "positive": (("B", 6), "f32"), "negative": (("B", 6), "f32")})),
         ("loss_KLGaussian", loss("KLGaussian", {"mu": (("B", 4), "f32"), "logvar": (("B", 4), "f32")})),
-        # nodes_extra
         ("ReLU6", unary("ReLU6", SEQ)),
         ("HardTanh", unary("HardTanh", SEQ, {"min": -2.0, "max": 2.0})),
         ("Hardsigmoid", unary("Hardsigmoid", SEQ)),
@@ -233,6 +232,7 @@ def cases() -> list[tuple[str, dict[str, Any]]]:
         ("loss_AuxLoss", loss("AuxLoss", {"in": (("B", 3), "f32")})),
     ]
     out += frontier_cases()
+    out += toolbox_cases()
     out += block_cases()
     return out
 
@@ -244,7 +244,7 @@ def _loop(**params) -> dict[str, Any]:
 
 
 def frontier_cases() -> list[tuple[str, dict[str, Any]]]:
-    """Attention options, recurrent depth, Mixture-of-Depths and the nodes in nodes_frontier.py."""
+    """Attention options, recurrent depth, Mixture-of-Depths and the layers of recent architectures."""
     kv = {"dim": 16, "heads": 4, "kv_heads": 2, "rope": True, "causal": True}
     graph_in = [_inp("x", ("B", 5, 6)), _inp("adj", ("B", 5, 5), field="adj")]
     return [
@@ -297,6 +297,44 @@ def frontier_cases() -> list[tuple[str, dict[str, Any]]]:
         ("loss_Preference_dpo_ref", loss("PreferenceLoss", {"logits": (("B", 2, "T", 6), "f32"), "target": (("B", 2, "T"), "i64"), "ref": (("B", 2), "f32")})),
         ("loss_Preference_simpo", loss("PreferenceLoss", {"logits": (("B", 2, "T", 6), "f32"), "target": (("B", 2, "T"), "i64")}, {"method": "simpo", "beta": 2.0})),
         ("loss_Preference_ipo", loss("PreferenceLoss", {"logits": (("B", 2, "T", 6), "f32"), "target": (("B", 2, "T"), "i64")}, {"method": "ipo"})),
+    ]
+
+
+def toolbox_cases() -> list[tuple[str, dict[str, Any]]]:
+    pair = {"a": (("B", 6), "f32"), "b": (("B", 6), "f32")}
+    return [
+        ("SquaredReLU", unary("SquaredReLU", SEQ)),
+        ("GaussianNoise", unary("GaussianNoise", SEQ)),
+        ("KANLinear", unary("KANLinear", SEQ, {"in": 16, "out": 5, "grid": 6, "range": 1.5})),
+        ("ECA", unary("ECA", IMG, {"kernel": 5})),
+        ("SpectralConv2d", unary("SpectralConv2d", ("B", 4, 8, 10), {"in_channels": 4, "out_channels": 3, "modes": 3})),
+        ("AttentionPool", unary("AttentionPool", SEQ, {"dim": 16, "heads": 2})),
+        ("AttentionPool_mask", _g([_inp("x", SEQ), _inp("m", ("B", "T"), "i64", field="mask"), {"id": "n", "type": "AttentionPool", "params": {"dim": 16, "heads": 4}},
+                                   {"id": "o", "type": "Output"}], [["x.out", "n.in"], ["m.out", "n.mask"], ["n.out", "o.in"]])),
+        ("GeM", unary("GeM", IMG)),
+        ("BlurPool", unary("BlurPool", ("B", 4, 9, 8))),
+        ("RGLRU", unary("RGLRU", SEQ, {"dim": 16})),
+        ("TokenShift", unary("TokenShift", SEQ, {"dim": 16})),
+        ("FourierMix", unary("FourierMix", SEQ)),
+        ("FourierFeatures", unary("FourierFeatures", ("B", 2), {"in": 2, "out": 12, "scale": 4.0})),
+        ("GRN", unary("GRN", IMG, {"channels": 4})),
+        ("Compare_Where", _g([_inp("x", SEQ), {"id": "c", "type": "Compare", "params": {"value": 0.5}}, {"id": "neg", "type": "Scale", "params": {"factor": -1.0}},
+                              {"id": "n", "type": "Where"}, {"id": "o", "type": "Output"}],
+                             [["x.out", "c.a"], ["x.out", "neg.in"], ["c.out", "n.cond"], ["x.out", "n.a"], ["neg.out", "n.b"], ["n.out", "o.in"]])),
+        ("Compare_two", binary("Compare", SEQ, ("B", 1, 16), {"op": "le"})),
+        ("VectorNorm", unary("VectorNorm", SEQ, {"ord": 1.0, "keepdim": True})),
+        ("Gather", _g([_inp("x", ("B", 5, 16)), _inp("i", ("B", 3), "i64", field="i"), {"id": "n", "type": "Gather"}, {"id": "o", "type": "Output"}],
+                      [["x.out", "n.in"], ["i.out", "n.index"], ["n.out", "o.in"]])),
+        ("Roll", unary("Roll", SEQ, {"shift": -1, "dim": -2})),
+        ("Flip", unary("Flip", SEQ)),
+        ("FlowMatching", _g([_inp("x", IMG), {"id": "n", "type": "FlowMatching"}, {"id": "t", "type": "TimestepEmbedding", "params": {"dim": 4}},
+                             {"id": "mse", "type": "MSE"}, {"id": "o", "type": "Output"}],
+                            [["x.out", "n.in"], ["n.noisy", "mse.pred"], ["n.velocity", "mse.target"], ["n.t", "t.in"], ["t.out", "o.in"]])),
+        ("FSQ", _g([_inp("x", ("B", "T", 3)), {"id": "n", "type": "FSQ", "params": {"levels": [8, 5, 2]}}, {"id": "o", "type": "Output"},
+                    {"id": "o2", "type": "Output", "params": {"name": "codes"}}], [["x.out", "n.in"], ["n.out", "o.in"], ["n.indices", "o2.in"]])),
+        ("loss_Distillation", loss("Distillation", {"student": (("B", "T", 5), "f32"), "teacher": (("B", "T", 5), "f32")})),
+        ("loss_SigmoidContrastive", loss("SigmoidContrastive", pair)),
+        ("loss_VICReg", loss("VICReg", pair)),
     ]
 
 

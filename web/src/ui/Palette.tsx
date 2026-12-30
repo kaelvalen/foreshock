@@ -5,7 +5,7 @@ import { api } from "../api/client";
 import templates from "../ir/templates.json";
 import { autoLayout, bulkAdapt, getBody, groupInScope, moveNodes } from "../ir/ops";
 import { dissolve } from "../ir/smart";
-import { CATALOG } from "../ir/registry";
+import { CATALOG, FAMILIES } from "../ir/registry";
 import { useAnalysis, useStore } from "../state/store";
 import { addAtCenter, insertTemplate } from "./Library";
 import { isMac, shortcut } from "./keys";
@@ -157,7 +157,7 @@ export function useCommands(): Command[] {
         cmds.push({ id: `insmodel:${t.id}`, label: `Insert model inline: ${t.name}`, hint: "model", run: () => insertTemplate(t.id) });
       } else cmds.push({ id: `block:${t.id}`, label: `Add block: ${t.name}`, hint: "block", run: () => insertTemplate(t.id) });
     }
-    for (const t of CATALOG) cmds.push({ id: `add:${t.type}`, label: `Add ${t.type === "PythonModule" ? "Python module" : t.type}`, hint: t.category, run: () => addAtCenter(t.type) });
+    for (const t of CATALOG) cmds.push({ id: `add:${t.type}`, label: `Add ${t.type === "PythonModule" ? "Python module" : t.type}`, hint: FAMILIES[t.category], run: () => addAtCenter(t.type) });
     return cmds;
   }, [st, analysis]);
 }

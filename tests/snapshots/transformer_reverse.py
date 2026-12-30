@@ -10,6 +10,20 @@ import torch.nn.functional as F
 from torch import nn
 
 
+class MLP(nn.Module):
+    """fc2(act(fc1(x)))."""
+
+    def __init__(self, dim: int, hidden: int, out: int, act: str = "gelu", dropout: float = 0.0):
+        super().__init__()
+        self.fc1 = nn.Linear(dim, hidden)
+        self.act = {"gelu": nn.GELU(), "gelu_tanh": nn.GELU(approximate="tanh"), "relu": nn.ReLU(), "silu": nn.SiLU(), "tanh": nn.Tanh()}[act]
+        self.drop = nn.Dropout(dropout)
+        self.fc2 = nn.Linear(hidden, out)
+
+    def forward(self, x):
+        return self.fc2(self.drop(self.act(self.fc1(x))))
+
+
 class Attention(nn.Module):
     """Multi-head self-attention over B×T×D.
 
@@ -164,20 +178,6 @@ class Attention(nn.Module):
             y = y * torch.sigmoid(self.g_proj(x)).view(B, T, self.heads, -1).transpose(1, 2)
         out = self.o_proj(y.transpose(1, 2).reshape(B, T, self.heads * self.head_dim))
         return (out, kv) if return_kv else out
-
-
-class MLP(nn.Module):
-    """fc2(act(fc1(x)))."""
-
-    def __init__(self, dim: int, hidden: int, out: int, act: str = "gelu", dropout: float = 0.0):
-        super().__init__()
-        self.fc1 = nn.Linear(dim, hidden)
-        self.act = {"gelu": nn.GELU(), "gelu_tanh": nn.GELU(approximate="tanh"), "relu": nn.ReLU(), "silu": nn.SiLU(), "tanh": nn.Tanh()}[act]
-        self.drop = nn.Dropout(dropout)
-        self.fc2 = nn.Linear(hidden, out)
-
-    def forward(self, x):
-        return self.fc2(self.drop(self.act(self.fc1(x))))
 
 
 class PositionalEmbedding(nn.Module):

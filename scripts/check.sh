@@ -7,7 +7,7 @@ cd "$(dirname "$0")/.."
 uv run ruff check .  # rules in pyproject.toml; trainscope/ has its own below
 # the standalone trainscope UI is built from web/ into the Python package (a wheel test checks it)
 (cd web && pnpm run build:scope >/dev/null)
-uv run pytest -q
+OMP_NUM_THREADS=2 uv run pytest -q -n "${WEIGHTSMITH_TEST_WORKERS:-4}" --dist worksteal
 # trainscope keeps its own pytest config (trainscope/pyproject.toml) and conftest
 (cd trainscope && uv run pytest -q \
   && uv run ruff check trainscope/ tests/ scripts/ examples/ \

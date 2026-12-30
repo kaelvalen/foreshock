@@ -1,6 +1,6 @@
 """Write the canvas's copies of Python truth:
 
-- web/src/ir/catalog.json   node types, ports, params (from core/registry.py)
+- web/src/ir/catalog.json   node types, ports, params (from core/nodes/)
 - web/src/ir/fixtures.json  graphs + the Python analyzer's results, for the TS mirror's cross-test
 
 Run after changing the registry or validator:  uv run python scripts/gen_fixtures.py
@@ -18,7 +18,7 @@ sys.path.insert(0, str(ROOT / "tests"))
 
 from node_cases import cases as node_cases  # noqa: E402
 
-from weightsmith.core import ir, registry, templates, validate  # noqa: E402
+from weightsmith.core import ir, nodes, registry, templates, validate  # noqa: E402
 
 OUT = ROOT / "web" / "src" / "ir"
 
@@ -158,7 +158,7 @@ def examples() -> str:
 
 
 def build() -> tuple[str, str]:
-    catalog = json.dumps({"schema": ir.SCHEMA_VERSION, "types": registry.catalog()}, indent=1) + "\n"
+    catalog = json.dumps({"schema": ir.SCHEMA_VERSION, "families": nodes.FAMILIES, "types": registry.catalog()}, indent=1) + "\n"
     fixtures = json.dumps([{"name": n, "graph": g, "expected": expected(g)} for n, g in cases()], indent=1) + "\n"
     return catalog, fixtures
 

@@ -1,11 +1,18 @@
-// Helpers shared by the shape rules (registry.ts, rules_more.ts). Mirror of the
-// helpers at the top of src/weightsmith/core/registry.py.
+// Checks and shape rules that several node families share. Mirror of
+// src/weightsmith/core/nodes/_checks.py.
 
-import { FLOAT_DTYPES, ShapeError, SymbolEnv, TensorType, fmtShape } from "./shapes";
+import { dimDiv, FLOAT_DTYPES, ShapeError, SymbolEnv, TensorType, fmtShape } from "../shapes";
 
 export type P = Record<string, any>;
 export type Ins = Record<string, TensorType | null>;
 export type Outs = Record<string, TensorType>;
+
+export interface Rules {
+  infer?: (p: P, ins: Ins, env: SymbolEnv) => Outs;
+  weights?: (p: P) => Record<string, number>;
+  linearTargets?: (p: P) => Record<string, [number, number]>;
+  outFeatures?: (p: P) => number | null;
+}
 
 export const mod = (a: number, n: number) => ((a % n) + n) % n;
 
@@ -61,3 +68,36 @@ export function broadcast(a: TensorType, b: TensorType, env: SymbolEnv): TensorT
 }
 export const binary = (_p: P, ins: Ins, env: SymbolEnv): Outs => ({ out: broadcast(need(ins, "a"), need(ins, "b"), env) });
 
+export function rank(x: TensorType, n: number, port: string, env: SymbolEnv, what: string) {
+  if (x.shape.length !== n) throw new ShapeError(`expects ${what}, got ${fmtShape(env.resolveShape(x.shape))}`, port);
+}
+
+export function channels(x: TensorType, c: any, env: SymbolEnv, pname = "in_channels") {
+  if (!env.unify(x.shape[1], c)) throw new ShapeError(`channels ${env.resolve(x.shape[1])} ≠ ${pname}=${c}`, "in");
+}
+
+export const bias = (p: P, key = "bias") => p[key] ?? true;
+
+export function halve(x: TensorType, dim: number, env: SymbolEnv): TensorType["shape"] {
+  const s = env.resolveShape(x.shape);
+  const d = mod(dim, s.length);
+  try {
+    s[d] = dimDiv(s[d], 2);
+  } catch {
+    throw new ShapeError(`dim ${d} has odd size ${s[d]}`, "in");
+  }
+  return s;
+}
+
+export const last = (p: P, ins: Ins, env: SymbolEnv): Outs => {
+  const x = need(ins, "in");
+  float(x, "in");
+  lastDim(x, p.dim, "in", env, "dim");
+  return { out: { shape: [...x.shape], dtype: x.dtype } };
+};
+
+export const seq = (x: TensorType, dim: number, env: SymbolEnv, port = "in") => {
+  float(x, port);
+  rank(x, 3, port, env, "B×T×D");
+  lastDim(x, dim, port, env, "dim");
+};

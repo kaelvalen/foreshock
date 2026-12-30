@@ -19,6 +19,7 @@ from weightsmith.core.shapes import fmt_shape
 from weightsmith.core.validate import Analysis, analyze
 
 from .blocks import BLOCKS
+from .node_code import LOSS_BLOCKS, Sym, forward_expr, literal, loss_expr, module_ctor
 
 _RESERVED = {
     "self", "training", "forward", "parameters", "modules", "children", "state_dict", "train", "eval", "to", "cuda",
@@ -62,439 +63,6 @@ class Emitter:
         return "\n".join(self.lines).rstrip() + "\n"
 
 
-def _r(v: Any) -> str:
-    return repr(v)
-
-
-class Sym:
-    """A block parameter inside a parametric subgraph class: renders as its Python expression."""
-
-    def __init__(self, expr: str):
-        self.expr = expr
-
-    def __repr__(self) -> str:
-        return self.expr
-
-    __str__ = __repr__
-
-
-def _kw(p: dict[str, Any], key: str, default: Any, name: str | None = None) -> str:
-    """", key=value" only when it differs from the constructor default (keeps the code short)."""
-    v = p.get(key)
-    return "" if v == default and not isinstance(v, Sym) else f", {name or key}={_r(v)}"
-
-
-# block dependencies: a block's source uses these other blocks
-_NEEDS = {"MoE": {"MoE", "GatedMLP"}}
-
-
-def _module_ctor(t: str, p: dict[str, Any]) -> tuple[str | None, set[str]]:
-    """(constructor expression, building blocks needed). None: stateless node."""
-    match t:
-        case "Linear":
-            return f"nn.Linear({p['in']}, {p['out']}{'' if p['bias'] else ', bias=False'})", set()
-        case "Conv1d" | "Conv2d" | "Conv3d":
-            extra = _kw(p, "stride", 1) + _kw(p, "padding", 0) + _kw(p, "dilation", 1) + _kw(p, "groups", 1) + _kw(p, "bias", True)
-            return f"nn.{t}({p['in_channels']}, {p['out_channels']}, kernel_size={p['kernel_size']}{extra})", set()
-        case "ConvTranspose2d":
-            extra = _kw(p, "padding", 0) + _kw(p, "output_padding", 0) + _kw(p, "bias", True)
-            return f"nn.ConvTranspose2d({p['in_channels']}, {p['out_channels']}, kernel_size={p['kernel_size']}, stride={p['stride']}{extra})", set()
-        case "MaxPool1d" | "MaxPool2d" | "AvgPool1d" | "AvgPool2d":
-            return f"nn.{t}({p['kernel_size']}, stride={p.get('stride') or p['kernel_size']}{_kw(p, 'padding', 0)})", set()
-        case "AdaptiveAvgPool1d" | "AdaptiveAvgPool2d":
-            return f"nn.{t}({p['output_size']})", set()
-        case "Upsample":
-            return f"nn.Upsample(scale_factor={p['scale_factor']}, mode={_r(p['mode'])})", set()
-        case "PixelShuffle":
-            return f"nn.PixelShuffle({p['upscale_factor']})", set()
-        case "Embedding":
-            return f"nn.Embedding({p['num']}, {p['dim']})", set()
-        case "PositionalEmbedding":
-            return f"PositionalEmbedding({p['max_len']}, {p['dim']}{_kw(p, 'offset', 0)})", {"PositionalEmbedding"}
-        case "SinusoidalPositional":
-            return f"SinusoidalPositional({p['dim']})", {"SinusoidalPositional"}
-        case "ClassToken":
-            return f"ClassToken({p['dim']})", {"ClassToken"}
-        case "PatchEmbed":
-            return f"PatchEmbed({p['in_channels']}, {p['dim']}, patch={p['patch']})", {"PatchEmbed"}
-        case "RelativePositionBias":
-            extra = _kw(p, "buckets", 32) + _kw(p, "max_distance", 128) + _kw(p, "bidirectional", True)
-            return f"RelativePositionBias({p['heads']}{extra})", {"RelativePositionBias"}
-        case "LayerNorm":
-            return f"nn.LayerNorm({p['dim']}, eps={_r(p['eps'])})", set()
-        case "RMSNorm":
-            return f"nn.RMSNorm({p['dim']}, eps={_r(p['eps'])})", set()
-        case "BatchNorm1d" | "BatchNorm2d":
-            return f"nn.{t}({p['features']}{_kw(p, 'eps', 1e-5)}{_kw(p, 'momentum', 0.1)})", set()
-        case "GroupNorm":
-            return f"nn.GroupNorm({p['groups']}, {p['channels']}{_kw(p, 'eps', 1e-5)})", set()
-        case "InstanceNorm2d":
-            return f"nn.InstanceNorm2d({p['features']}{_kw(p, 'affine', False)}{_kw(p, 'eps', 1e-5)})", set()
-        case "MLP":
-            out = p.get("out") or p["dim"]
-            return f"MLP({p['dim']}, {p['hidden']}, {out}, act={_r(p['act'])}, dropout={_r(p['dropout'])})", {"MLP"}
-        case "GatedMLP":
-            out = p.get("out") or p["dim"]
-            b = ", bias=True" if p.get("bias") else ""
-            return f"GatedMLP({p['dim']}, {p['hidden']}, {out}, act={_r(p['act'])}{b})", {"GatedMLP"}
-        case "MoE":
-            extra = _kw(p, "router", "softmax") + _kw(p, "shared_hidden", 0) + _kw(p, "balance", "none")
-            return f"MoE({p['dim']}, {p['hidden']}, num_experts={p['num_experts']}, top_k={p['top_k']}{extra})", _NEEDS["MoE"]
-        case "Attention":
-            extra = ""
-            if p.get("kv_heads") and p["kv_heads"] != p["heads"]:
-                extra += f", kv_heads={p['kv_heads']}"
-            if not p.get("o_bias", True):
-                extra += ", o_bias=False"
-            if p.get("rope"):
-                extra += f", rope=True, rope_theta={_r(p['rope_theta'])}"
-            extra += _kw(p, "rope_scaling", None) + _kw(p, "qk_norm", "none") + _kw(p, "chunk", 0) + _kw(p, "nope_temp", False) + _kw(p, "softcap", 0.0) + _kw(p, "head_dim", None)
-            extra += _kw(p, "rotary_dim", None) + _kw(p, "gate", "none") + _kw(p, "sinks", False) + _kw(p, "own_kv", True)
-            return (
-                f"Attention({p['dim']}, heads={p['heads']}{extra}, causal={p['causal']}, dropout={_r(p['dropout'])}, bias={p['bias']})",
-                {"Attention"},
-            )
-        case "CrossAttention":
-            extra = _kw(p, "context_dim", None) + _kw(p, "dropout", 0.0) + _kw(p, "bias", True)
-            return f"CrossAttention({p['dim']}, heads={p['heads']}{extra})", {"CrossAttention"}
-        case "LSTM" | "GRU" | "RNN":
-            extra = _kw(p, "layers", 1) + _kw(p, "bidirectional", False) + _kw(p, "dropout", 0.0) + _kw(p, "bias", True)
-            return f"Recurrent({t!r}, {p['input']}, {p['hidden']}{extra})", {"Recurrent"}
-        case "Mamba":
-            extra = _kw(p, "d_state", 16) + _kw(p, "d_conv", 4) + _kw(p, "expand", 2) + _kw(p, "dt_rank", None)
-            return f"Mamba({p['dim']}{extra})", {"Mamba"}
-        case "Dropout":
-            return f"nn.Dropout({_r(p['p'])})", set()
-        case "Dropout2d":
-            return f"nn.Dropout2d({_r(p['p'])})", set()
-        case "PReLU":
-            return f"nn.PReLU({p['channels']}{_kw(p, 'init', 0.25)})", set()
-        case "Swish":
-            return f"Swish({p['dim']})", {"Swish"}
-        case "Parameter":
-            extra = _kw(p, "init", "normal") + _kw(p, "std", 0.02)
-            return f"LearnedTensor({tuple(p['shape'])!r}{extra})", {"LearnedTensor"}
-        case "MaxPool3d" | "AvgPool3d":
-            return f"nn.{t}({p['kernel_size']}, stride={p.get('stride') or p['kernel_size']}{_kw(p, 'padding', 0)})", set()
-        case "AdaptiveMaxPool1d" | "AdaptiveMaxPool2d":
-            return f"nn.{t}({p['output_size']})", set()
-        case "BatchNorm3d":
-            return f"nn.BatchNorm3d({p['features']}{_kw(p, 'eps', 1e-5)}{_kw(p, 'momentum', 0.1)})", set()
-        case "LayerScale":
-            return f"LayerScale({p['dim']}{_kw(p, 'init', 1e-5)})", {"LayerScale"}
-        case "DyT":
-            return f"DyT({p['dim']}{_kw(p, 'init_alpha', 0.5)})", {"DyT"}
-        case "AdaLN":
-            return f"AdaLN({p['dim']}, {p['cond_dim']}{_kw(p, 'eps', 1e-6)}{_kw(p, 'zero_init', True)})", {"AdaLN"}
-        case "SqueezeExcite":
-            return f"SqueezeExcite({p['channels']}{_kw(p, 'reduction', 4)})", {"SqueezeExcite"}
-        case "ALiBi":
-            return f"ALiBi({p['heads']}{_kw(p, 'causal', True)})", {"ALiBi"}
-        case "SlidingWindowBias":
-            return f"SlidingWindowBias({p['heads']}, {p['window']}{_kw(p, 'causal', True)})", {"SlidingWindowBias"}
-        case "LinearAttention":
-            return f"LinearAttention({p['dim']}, heads={p['heads']}{_kw(p, 'causal', False)})", {"LinearAttention"}
-        case "TimestepEmbedding":
-            return f"TimestepEmbedding({p['dim']}{_kw(p, 'hidden', None)}{_kw(p, 'max_period', 10000.0)})", {"TimestepEmbedding"}
-        case "VectorQuantizer":
-            return f"VectorQuantizer({p['codes']}, {p['dim']}{_kw(p, 'beta', 0.25)})", {"VectorQuantizer"}
-        case "GraphConv":
-            return f"GraphConv({p['in']}, {p['out']}{_kw(p, 'bias', True)})", {"GraphConv"}
-        case "ShortConv":
-            return f"ShortConv({p['dim']}{_kw(p, 'kernel', 4)}{_kw(p, 'act', 'none')}{_kw(p, 'bias', False)})", {"ShortConv"}
-        case "GatedDeltaNet":
-            extra = _kw(p, "heads", 4) + _kw(p, "head_dim", None) + _kw(p, "conv", 4) + _kw(p, "decay", "head")
-            return f"GatedDeltaNet({p['dim']}{extra})", {"GatedDeltaNet"}
-        case "MLAttention":
-            extra = "".join(_kw(p, k, d) for k, d in (("heads", 8), ("q_lora_rank", 0), ("kv_lora_rank", 64), ("qk_nope_dim", 32),
-                                                      ("qk_rope_dim", 16), ("v_head_dim", 32), ("rope_theta", 10000.0), ("causal", False)))
-            return f"MLAttention({p['dim']}{extra})", {"MLAttention"}
-        case "DiffAttention":
-            return f"DiffAttention({p['dim']}{_kw(p, 'heads', 4)}{_kw(p, 'causal', False)}{_kw(p, 'depth', 0)})", {"DiffAttention"}
-        case "WindowAttention":
-            return f"WindowAttention({p['dim']}{_kw(p, 'heads', 4)}{_kw(p, 'window', 7)}{_kw(p, 'shift', 0)})", {"WindowAttention"}
-        case "NGramMemory":
-            extra = f", orders={list(p['orders'])!r}" + _kw(p, "heads", 4) + _kw(p, "table", 4096) + _kw(p, "mem_dim", 32)
-            return f"NGramMemory({p['dim']}{extra})", {"NGramMemory"}
-        case "ProductKeyMemory":
-            extra = _kw(p, "keys", 64) + _kw(p, "key_dim", 64) + _kw(p, "topk", 8) + _kw(p, "heads", 1)
-            return f"ProductKeyMemory({p['dim']}{extra})", {"ProductKeyMemory"}
-        case "HyperRead" | "HyperWrite":
-            return f"{t}({p['dim']}{_kw(p, 'streams', 4)})", {"Hyper"}
-        case "LayerNorm2d":
-            return f"LayerNorm2d({p['channels']}, eps={_r(p['eps'])})", {"LayerNorm2d"}
-        case "FiLM":
-            return f"FiLM({p['dim']}, {p['cond_dim']}{_kw(p, 'axis', 'last')})", {"FiLM"}
-        case "BitLinear":
-            return f"BitLinear({p['in']}, {p['out']}, bias={p['bias']})", {"BitLinear"}
-        case "ConvTranspose1d" | "ConvTranspose3d":
-            extra = _kw(p, "padding", 0) + _kw(p, "output_padding", 0) + _kw(p, "bias", True)
-            return f"nn.{t}({p['in_channels']}, {p['out_channels']}, kernel_size={p['kernel_size']}, stride={p['stride']}{extra})", set()
-        case "Spectrogram":
-            extra = _kw(p, "n_fft", 400) + _kw(p, "hop", 160) + _kw(p, "mels", 80) + _kw(p, "sample_rate", 16000) + _kw(p, "log", True)
-            return f"Spectrogram({extra.lstrip(', ')})", {"Spectrogram"}
-        case "GAT":
-            return f"GAT({p['in']}, {p['out']}{_kw(p, 'heads', 4)}{_kw(p, 'concat', True)})", {"GAT"}
-        case "GIN":
-            return f"GIN({p['in']}, {p['out']}{_kw(p, 'hidden', None)})", {"GIN"}
-        case "DiffusionForward":
-            extra = _kw(p, "steps", 1000) + _kw(p, "schedule", "linear") + _kw(p, "beta_start", 1e-4) + _kw(p, "beta_end", 0.02)
-            return f"DiffusionForward({extra.lstrip(', ')})", {"DiffusionForward"}
-        case "DropPath":
-            return f"DropPath({_r(p['p'])})", {"DropPath"}
-    return None, set()
-
-
-_MODULE_CALL = {
-    "Linear", "Conv1d", "Conv2d", "Conv3d", "ConvTranspose2d", "MaxPool1d", "MaxPool2d", "AvgPool1d", "AvgPool2d",
-    "AdaptiveAvgPool1d", "AdaptiveAvgPool2d", "Upsample", "PixelShuffle", "Embedding", "PositionalEmbedding",
-    "SinusoidalPositional", "ClassToken", "PatchEmbed", "RelativePositionBias", "LayerNorm", "RMSNorm", "BatchNorm1d",
-    "BatchNorm2d", "GroupNorm", "InstanceNorm2d", "MLP", "GatedMLP", "MoE", "Mamba", "Dropout", "DropPath",
-    "LSTM", "GRU", "RNN", "Dropout2d", "PReLU", "Swish", "MaxPool3d", "AvgPool3d", "AdaptiveMaxPool1d", "AdaptiveMaxPool2d",
-    "BatchNorm3d", "LayerScale", "DyT", "SqueezeExcite", "ALiBi", "SlidingWindowBias", "LinearAttention", "TimestepEmbedding", "VectorQuantizer",
-    "DiffusionForward", "ShortConv", "GatedDeltaNet", "MLAttention", "DiffAttention", "WindowAttention", "ProductKeyMemory",
-    "HyperRead", "LayerNorm2d", "BitLinear", "ConvTranspose1d", "ConvTranspose3d", "Spectrogram",
-}
-
-
-def _expr(t: str, p: dict[str, Any], mod: str, a: dict[str, str], rank: int | None = None, mask_rank: int | None = None,
-          outs: list[str] | None = None) -> str:
-    """Forward expression. ``a`` maps input port name → variable."""
-    x = a.get("in")
-    if t in _MODULE_CALL:
-        return f"{mod}({x})"
-    match t:
-        case "Attention":
-            extra = "".join(f", {k}={a[k]}" for k in ("bias", "mask", "shared_kv", "v_first") if a.get(k))
-            return f"{mod}({x}{extra}{', return_kv=True' if outs and 'kv' in outs else ''})"
-        case "CrossAttention":
-            return f"{mod}({x}, {a['context']})"
-        case "AdaLN":
-            return f"{mod}({x}, {a['cond']})"
-        case "GELU":
-            return f"F.gelu({x}, approximate='tanh')" if p.get("approximate") == "tanh" else f"F.gelu({x})"
-        case "ReLU":
-            return f"F.relu({x})"
-        case "LeakyReLU":
-            return f"F.leaky_relu({x}, {_r(p['negative_slope'])})"
-        case "ELU":
-            return f"F.elu({x}, alpha={_r(p['alpha'])})"
-        case "SELU":
-            return f"F.selu({x})"
-        case "SiLU":
-            return f"F.silu({x})"
-        case "Mish":
-            return f"F.mish({x})"
-        case "Softplus":
-            return f"F.softplus({x}, beta={_r(p['beta'])})"
-        case "Hardswish":
-            return f"F.hardswish({x})"
-        case "Tanh":
-            return f"torch.tanh({x})"
-        case "Sigmoid":
-            return f"torch.sigmoid({x})"
-        case "Softmax":
-            return f"F.softmax({x}, dim={p['dim']})"
-        case "LogSoftmax":
-            return f"F.log_softmax({x}, dim={p['dim']})"
-        case "GLU":
-            return f"F.glu({x}, dim={p['dim']})"
-        case "L2Normalize":
-            return f"F.normalize({x}, dim={p['dim']})"
-        case "Add":
-            return f"{a['a']} + {a['b']}"
-        case "Sub":
-            return f"{a['a']} - {a['b']}"
-        case "Mul":
-            return f"{a['a']} * {a['b']}"
-        case "MatMul":
-            return f"{a['a']} @ {a['b']}"
-        case "Scale":
-            return f"{x} * {_r(p['factor'])}"
-        case "Identity":
-            return f"{x}"
-        case "Concat":
-            return f"torch.cat([{a['a']}, {a['b']}], dim={p['dim']})"
-        case "Flatten":
-            return f"{x}.flatten({p['start_dim']}{'' if p['end_dim'] == -1 else ', ' + str(p['end_dim'])})"
-        case "Unflatten":
-            return f"{x}.unflatten({p['dim']}, {tuple(p['sizes'])!r})"
-        case "Reshape":
-            dims = ", ".join(f"{x}.shape[0]" if i == 0 else str(d) for i, d in enumerate(p["shape"]))
-            return f"{x}.reshape({dims})"
-        case "Transpose":
-            return f"{x}.transpose({p['dim0']}, {p['dim1']})"
-        case "Permute":
-            return f"{x}.permute({', '.join(str(d) for d in p['dims'])})"
-        case "Select":
-            return f"{x}.select({p['dim']}, {p['index']})"
-        case "Slice":
-            d = p["dim"] % rank if rank and isinstance(p["dim"], int) else p["dim"]
-            end = "" if p.get("end") is None else p["end"]
-            if isinstance(d, int):
-                start = p["start"] or ""
-                index = ", ".join([":"] * d + [f"{start}:{end}"])
-                return f"{x}[{index}]"
-            return f"{x}.narrow({d}, {p['start']}, {x}.shape[{d}] - {p['start']})"
-        case "Unsqueeze":
-            return f"{x}.unsqueeze({p['dim']})"
-        case "Chunk":
-            return f"{x}.chunk(2, dim={p['dim']})"
-        case "Reduce":
-            kd = ", keepdim=True" if p["keepdim"] else ""
-            if a.get("mask"):
-                m = a["mask"]
-                # mask covers the leading dims; broadcast it over the rest
-                extra = max(0, (rank or 0) - (mask_rank or 0))
-                mm = f"{m}[{', '.join(['...'] + ['None'] * extra)}].to({x}.dtype)" if extra else f"{m}.to({x}.dtype)"
-                if p["op"] == "max":
-                    return f"{x}.masked_fill({mm} == 0, float('-inf')).amax(dim={p['dim']}{kd})"
-                if p["op"] == "sum":
-                    return f"({x} * {mm}).sum(dim={p['dim']}{kd})"
-                return f"({x} * {mm}).sum(dim={p['dim']}{kd}) / {mm}.sum(dim={p['dim']}{kd}).clamp(min=1)"
-            op = {"mean": "mean", "sum": "sum", "max": "amax"}[p["op"]]
-            return f"{x}.{op}(dim={p['dim']}{kd})"
-        case "MeanPool":
-            return f"{x}.mean(dim={p['dim']})"
-        case "Parameter":
-            return f"{mod}()"
-        case "GraphConv" | "GAT" | "GIN":
-            return f"{mod}({a['x']}, {a['adj']})"
-        case "NGramMemory":
-            return f"{mod}({x}, {a['ids']})"
-        case "FiLM":
-            return f"{mod}({x}, {a['cond']})"
-        case "HyperWrite":
-            return f"{mod}({a['stream']}, {a['branch']})"
-        case "HyperExpand":
-            return f"torch.stack([{x}] * {p['streams']}, dim=-2)"
-        case "KeepTopK":
-            return f"{x} * ({x} >= {x}.topk({p['k']}, dim=-1).values[..., -1:])"
-        case "ReLU6":
-            return f"F.relu6({x})"
-        case "HardTanh":
-            return f"F.hardtanh({x}, {_r(p['min'])}, {_r(p['max'])})"
-        case "Hardsigmoid":
-            return f"F.hardsigmoid({x})"
-        case "Softsign":
-            return f"F.softsign({x})"
-        case "GumbelSoftmax":
-            return f"F.gumbel_softmax({x}, tau={_r(p['tau'])}, hard={p['hard']}) if self.training else F.one_hot({x}.argmax(-1), {x}.shape[-1]).to({x}.dtype)" if p["hard"] else f"F.gumbel_softmax({x}, tau={_r(p['tau'])}) if self.training else F.softmax({x} / {_r(p['tau'])}, dim=-1)"
-        case "Math":
-            op = p["op"]
-            if op == "square":
-                return f"{x}.square()"
-            if op == "neg":
-                return f"-{x}"
-            return f"torch.{op}({x})"
-        case "Clamp":
-            return f"{x}.clamp({'' if p.get('min') is None else 'min=' + _r(p['min'])}{', ' if p.get('min') is not None and p.get('max') is not None else ''}{'' if p.get('max') is None else 'max=' + _r(p['max'])})"
-        case "Pow":
-            return f"{x}.pow({_r(p['exponent'])})"
-        case "AddConst":
-            return f"{x} + {_r(p['value'])}"
-        case "Div":
-            return f"{a['a']} / {a['b']}"
-        case "Maximum":
-            return f"torch.maximum({a['a']}, {a['b']})"
-        case "Minimum":
-            return f"torch.minimum({a['a']}, {a['b']})"
-        case "Einsum":
-            ops = ", ".join(a[k] for k in ("a", "b") if a.get(k))
-            return f"torch.einsum({p['equation']!r}, {ops})"
-        case "Cumsum":
-            return f"{x}.cumsum({p['dim']})"
-        case "Stack":
-            return f"torch.stack([{a['a']}, {a['b']}], dim={p['dim']})"
-        case "Squeeze":
-            return f"{x}.squeeze({p['dim']})"
-        case "Pad":
-            extra = (f", mode={p['mode']!r}" if p["mode"] != "constant" else "") + (f", value={_r(p['value'])}" if p["mode"] == "constant" and p["value"] else "")
-            return f"F.pad({x}, {tuple(p['pad'])!r}{extra})"
-        case "Repeat":
-            return f"{x}.repeat({', '.join(str(r) for r in p['repeats'])})"
-        case "TopK":
-            return f"torch.topk({x}, {p['k']}, dim={p['dim']})"
-        case "ArgMax":
-            return f"{x}.argmax(dim={p['dim']}{', keepdim=True' if p['keepdim'] else ''})"
-        case "OneHot":
-            return f"F.one_hot({x}.long(), {p['classes']}).float()"
-        case "Cast":
-            dt = {"f32": "torch.float32", "f16": "torch.float16", "bf16": "torch.bfloat16", "i64": "torch.long", "i32": "torch.int32"}[p["dtype"]]
-            return f"{x}.to({dt})"
-        case "StopGradient":
-            return f"{x}.detach()"
-        case "Interpolate":
-            align = ", align_corners=False" if p["mode"] in ("linear", "bilinear", "bicubic", "trilinear") else ""
-            return f"F.interpolate({x}, size={tuple(p['size'])!r}, mode={p['mode']!r}{align})"
-        case "GraphPool":
-            return f"{x}.amax(dim=1)" if p["op"] == "max" else f"{x}.{p['op']}(dim=1)"
-        case "Reparameterize":
-            return f"({a['mu']} + torch.randn_like({a['mu']}) * torch.exp(0.5 * {a['logvar']})) if self.training else {a['mu']}"
-    raise NotImplementedError(t)
-
-
-def _loss_expr(t: str, p: dict[str, Any], a: dict[str, str]) -> str:
-    match t:
-        case "CrossEntropy":
-            ls = f", label_smoothing={_r(p['label_smoothing'])}" if p["label_smoothing"] else ""
-            ls += f", ignore_index={p['ignore_index']}" if p.get("ignore_index", -100) != -100 else ""
-            k = p.get("shift", 0)  # multi-token prediction: logits at t predict the target at t + k
-            lg = f"{a['logits']}[:, :-{k}]" if k else a["logits"]
-            tg = f"{a['target']}[:, {k}:]" if k else a["target"]
-            ce = f"F.cross_entropy({lg}.flatten(0, -2).float(), {tg}.flatten(){ls})"
-            if not p.get("z_loss"):
-                return ce
-            # z-loss on the positions that have a target, like the cross-entropy itself
-            keep = f"{tg}.flatten() != {p.get('ignore_index', -100)}"
-            return f"{ce} + {_r(p['z_loss'])} * {lg}.flatten(0, -2).float().logsumexp(-1)[{keep}].pow(2).mean()"
-        case "CTC":
-            lg, tg = a["logits"], a["target"]
-            lens = f"torch.full(({lg}.shape[0],), {lg}.shape[1], dtype=torch.long, device={lg}.device)"
-            return (f"F.ctc_loss({lg}.float().log_softmax(-1).transpose(0, 1), {tg}.clamp(min=0), {lens}, ({tg} != {p['pad']}).sum(1), "
-                    f"blank={p['blank']}, zero_infinity=True)")
-        case "PreferenceLoss":
-            ref = f", {a['ref']}" if a.get("ref") else ""
-            return (f"preference_loss({a['logits']}, {a['target']}{ref}, method={p['method']!r}, beta={_r(p['beta'])}, "
-                    f"gamma={_r(p['gamma'])}, ignore_index={p['ignore_index']})")
-        case "MSE":
-            return f"F.mse_loss({a['pred']}.float(), {a['target']}.float())"
-        case "BCEWithLogits":
-            return f"F.binary_cross_entropy_with_logits({a['pred']}.float(), {a['target']}.float())"
-        case "L1":
-            return f"F.l1_loss({a['pred']}.float(), {a['target']}.float())"
-        case "Huber":
-            return f"F.huber_loss({a['pred']}.float(), {a['target']}.float(), delta={_r(p['delta'])})"
-        case "NLL":
-            return f"F.nll_loss({a['log_probs']}.flatten(0, -2).float(), {a['target']}.flatten())"
-        case "KLDiv":
-            return f"F.kl_div({a['log_probs']}.float(), {a['target_probs']}.float(), reduction='batchmean')"
-        case "Contrastive":
-            cands = f"torch.cat([{a['b']}, {a['negatives']}]).float()" if a.get("negatives") else f"{a['b']}.float()"
-            logits = f"{_r(p['scale'])} * {a['a']}.float() @ {cands}.T"
-            labels = f"torch.arange({a['a']}.shape[0], device={a['a']}.device)"
-            if p["symmetric"]:
-                return f"(F.cross_entropy({logits}, {labels}) + F.cross_entropy(({logits}).T, {labels})) / 2"
-            return f"F.cross_entropy({logits}, {labels})"
-        case "Triplet":
-            return f"F.triplet_margin_loss({a['anchor']}.float(), {a['positive']}.float(), {a['negative']}.float(), margin={_r(p['margin'])})"
-        case "KLGaussian":
-            return f"(-0.5 * (1 + {a['logvar']} - {a['mu']}.pow(2) - {a['logvar']}.exp()).sum(-1)).mean()"
-        case "AuxLoss":
-            return f"{a['in']}.float().mean()"
-        case "Focal":
-            ce = f"F.cross_entropy({a['logits']}.flatten(0, -2).float(), {a['target']}.flatten(), reduction='none')"
-            return f"((1 - torch.exp(-{ce})) ** {_r(p['gamma'])} * {ce}).mean()"
-        case "Dice":
-            pr, tg, sm = f"torch.sigmoid({a['pred']}.float()).flatten(1)", f"{a['target']}.float().flatten(1)", _r(p["smooth"])
-            return f"(1 - (2 * ({pr} * {tg}).sum(1) + {sm}) / ({pr}.sum(1) + {tg}.sum(1) + {sm})).mean()"
-        case "GaussianNLL":
-            return f"F.gaussian_nll_loss({a['mean']}.float(), {a['target']}.float(), {a['var']}.float())"
-        case "CosineEmbedding":
-            return f"(1 - F.cosine_similarity({a['a']}.float(), {a['b']}.float(), dim=-1)).mean()"
-    raise NotImplementedError(t)
-
-
 @dataclass
 class Body:
     """Shared emission state for the top-level model and for subgraph classes."""
@@ -531,7 +99,7 @@ def _emit_init(e: Emitter, body: Body, subclasses: dict[str, str], ind: str) -> 
             continue
         if t == "Subgraph":
             cls = subclasses[p["graph"]]
-            kw = ", ".join(f"{k}={_r(v)}" for k, v in (p.get("args") or {}).items())
+            kw = ", ".join(f"{k}={literal(v)}" for k, v in (p.get("args") or {}).items())
             if p["repeat"] == 1:
                 e.emit(f"{ind}self.{name} = {cls}({kw})  # node: {nid}", tag)
             elif p["tie_weights"]:
@@ -543,11 +111,11 @@ def _emit_init(e: Emitter, body: Body, subclasses: dict[str, str], ind: str) -> 
                 d = body.analysis.ports[f"{nid}.{first}"].shape[-1]
                 e.emit(f"{ind}self.{name}_router = nn.Linear({d}, 1, bias=False)  # node: {nid} · Mixture-of-Depths router", tag)
         elif t == "PythonModule":
-            kwargs = ", ".join(f"{k}={_r(v)}" for k, v in (p.get("init") or {}).items())
+            kwargs = ", ".join(f"{k}={literal(v)}" for k, v in (p.get("init") or {}).items())
             body.user_code[p["class_name"]] = p["code"]
             e.emit(f"{ind}self.{name} = {p['class_name']}({kwargs})  # node: {nid} · python", tag)
         else:
-            ctor, needs = _module_ctor(t, p)
+            ctor, needs = module_ctor(t, p)
             body.blocks |= needs
             if ctor is None:
                 continue
@@ -578,13 +146,13 @@ def _emit_adapters(e: Emitter, n: ir.Node, p: dict[str, Any], name: str, nid: st
         path = f"self.{name}" if tgt in ("weight", "out") else f"self.{name}.{tgt}"
         if ad["kind"] == "lora":
             body.blocks.add("LoRALinear")
-            args = f"r={ad['r']}, alpha={_r(ad['alpha'])}"
+            args = f"r={ad['r']}, alpha={literal(ad['alpha'])}"
             if ad["dropout"]:
-                args += f", dropout={_r(ad['dropout'])}"
+                args += f", dropout={literal(ad['dropout'])}"
             if not ad["freeze"]:
                 args += ", freeze=False"
             if ad["init"] != "zeros_b":
-                args += f", init={_r(ad['init'])}"
+                args += f", init={literal(ad['init'])}"
             e.emit(f"{ind}{path} = LoRALinear({path}, {args})  # node: {nid} · adapt[{i}]", tag)
         elif ad["kind"] == "adapter":
             body.blocks.add("BottleneckAdapter")
@@ -662,7 +230,7 @@ def _emit_forward(e: Emitter, body: Body, ind: str, var_of_input: dict[str, str]
             msrc = body.analysis.ports.get(f"{nid}.mask")
             rank = len(src.shape) if src is not None else None
             mrank = len(msrc.shape) if msrc is not None else None
-            e.emit(f"{ind}{target} = {_expr(t, p, 'self.' + name, args, rank, mrank, outs)}  # node: {nid}{note}", tag)
+            e.emit(f"{ind}{target} = {forward_expr(t, p, 'self.' + name, args, rank, mrank, outs)}  # node: {nid}{note}", tag)
         for o in outs:
             var[f"{nid}.{o}"] = name if len(outs) == 1 else f"{name}_{o}"
     return var
@@ -689,7 +257,7 @@ def _emit_depth_loop(e: Emitter, p: dict[str, Any], name: str, nid: str, tag: st
     e.emit(f"{ind}for k in range({steps}):  # node: {nid}", tag)
     fed = [f"{v} if k == 0 else {v} + {v}_x0" for v in names] if p.get("inject") else names
     if p.get("capacity", 1.0) < 1:
-        call = f"route_tokens(self.{name}_router, {blk}, {fed[0]}, {_r(p['capacity'])})"
+        call = f"route_tokens(self.{name}_router, {blk}, {fed[0]}, {literal(p['capacity'])})"
     else:
         call = f"{blk}({', '.join([*fed, *side])})"
     inner = ind + "    "
@@ -699,7 +267,7 @@ def _emit_depth_loop(e: Emitter, p: dict[str, Any], name: str, nid: str, tag: st
     e.emit(f"{inner}{name}_step = {call}  # node: {nid}{note}", tag)
     if p.get("exit_tol"):
         new, old = (f"{name}_step" if n_out == 1 else f"{name}_step[0]"), names[0]
-        e.emit(f"{ind}    if not self.training and ({new} - {old}).norm() <= {_r(p['exit_tol'])} * {old}.norm():  # node: {nid} · converged", tag)
+        e.emit(f"{ind}    if not self.training and ({new} - {old}).norm() <= {literal(p['exit_tol'])} * {old}.norm():  # node: {nid} · converged", tag)
         e.emit(f"{ind}        {target} = {name}_step", tag)
         e.emit(f"{ind}        break", tag)
     e.emit(f"{ind}    {target} = {name}_step  # node: {nid}", tag)
@@ -756,10 +324,7 @@ def compile_graph(graph: ir.Graph, analysis: Analysis | None = None, python=None
     e.emit("import torch.nn.functional as F")
     e.emit("from torch import nn")
     e.emit("")
-    order = ["LoRALinear", "BottleneckAdapter", "Attention", "CrossAttention", "MLP", "GatedMLP", "MoE", "Mamba", "Recurrent",
-             "PositionalEmbedding", "SinusoidalPositional", "ClassToken", "PatchEmbed", "RelativePositionBias", "DropPath"]
-    order += [b for b in BLOCKS if b not in order]
-    for b in order:
+    for b in BLOCKS:
         if b in all_blocks:
             _gap(e)
             e.emit(BLOCKS[b].strip("\n"))
@@ -821,7 +386,7 @@ def _render_subgraph(name: str, body_def: dict[str, Any], analysis: Analysis, cl
     doc = body_def.get("doc") or f"Subgraph {name!r}."
     e.emit(f'    """{doc}"""')
     e.emit("")
-    sig = "".join(f", {k}={_r(v)}" for k, v in bparams.items())
+    sig = "".join(f", {k}={literal(v)}" for k, v in bparams.items())
     e.emit(f"    def __init__(self{sig}):")
     e.emit("        super().__init__()")
     n0 = len(e.lines)
@@ -936,11 +501,11 @@ def _render_model(e: Emitter, body: Body, graph: ir.Graph, subclasses: dict[str,
                 elif port == "target":
                     args[port] = py_name(p["target_field"])
             lname = py_name(lid)
-            e.emit(f"{ind}{lname} = {_loss_expr(n['type'], p, args)}  # node: {lid}", lid)
-            if n["type"] == "PreferenceLoss":
-                body.blocks.add("preference_loss")
+            e.emit(f"{ind}{lname} = {loss_expr(n['type'], p, args)}  # node: {lid}", lid)
+            if n["type"] in LOSS_BLOCKS:
+                body.blocks.add(LOSS_BLOCKS[n["type"]])
             if len(losses) > 1:
                 e.emit(f"{ind}out[{lid!r}] = {lname}", lid)
-            terms.append(lname if p["weight"] == 1 else f"{_r(p['weight'])} * {lname}")
+            terms.append(lname if p["weight"] == 1 else f"{literal(p['weight'])} * {lname}")
         e.emit(f"{ind}out['loss'] = {' + '.join(terms)}")
     e.emit("        return out")

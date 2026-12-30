@@ -25732,6 +25732,2656 @@
   }
  },
  {
+  "name": "node_SquaredReLU",
+  "graph": {
+   "schema": 1,
+   "nodes": [
+    {
+     "id": "x",
+     "type": "Input",
+     "params": {
+      "shape": [
+       "B",
+       "T",
+       16
+      ],
+      "dtype": "f32"
+     }
+    },
+    {
+     "id": "n",
+     "type": "SquaredReLU"
+    },
+    {
+     "id": "o",
+     "type": "Output"
+    }
+   ],
+   "edges": [
+    [
+     "x.out",
+     "n.in"
+    ],
+    [
+     "n.out",
+     "o.in"
+    ]
+   ]
+  },
+  "expected": {
+   "ok": true,
+   "errors": [],
+   "ports": {
+    "n.in": {
+     "shape": [
+      "B",
+      "T",
+      16
+     ],
+     "dtype": "f32"
+    },
+    "n.out": {
+     "shape": [
+      "B",
+      "T",
+      16
+     ],
+     "dtype": "f32"
+    },
+    "o.in": {
+     "shape": [
+      "B",
+      "T",
+      16
+     ],
+     "dtype": "f32"
+    },
+    "x.out": {
+     "shape": [
+      "B",
+      "T",
+      16
+     ],
+     "dtype": "f32"
+    }
+   },
+   "params": {
+    "n": [
+     0,
+     0
+    ],
+    "o": [
+     0,
+     0
+    ],
+    "x": [
+     0,
+     0
+    ]
+   }
+  }
+ },
+ {
+  "name": "node_GaussianNoise",
+  "graph": {
+   "schema": 1,
+   "nodes": [
+    {
+     "id": "x",
+     "type": "Input",
+     "params": {
+      "shape": [
+       "B",
+       "T",
+       16
+      ],
+      "dtype": "f32"
+     }
+    },
+    {
+     "id": "n",
+     "type": "GaussianNoise"
+    },
+    {
+     "id": "o",
+     "type": "Output"
+    }
+   ],
+   "edges": [
+    [
+     "x.out",
+     "n.in"
+    ],
+    [
+     "n.out",
+     "o.in"
+    ]
+   ]
+  },
+  "expected": {
+   "ok": true,
+   "errors": [],
+   "ports": {
+    "n.in": {
+     "shape": [
+      "B",
+      "T",
+      16
+     ],
+     "dtype": "f32"
+    },
+    "n.out": {
+     "shape": [
+      "B",
+      "T",
+      16
+     ],
+     "dtype": "f32"
+    },
+    "o.in": {
+     "shape": [
+      "B",
+      "T",
+      16
+     ],
+     "dtype": "f32"
+    },
+    "x.out": {
+     "shape": [
+      "B",
+      "T",
+      16
+     ],
+     "dtype": "f32"
+    }
+   },
+   "params": {
+    "n": [
+     0,
+     0
+    ],
+    "o": [
+     0,
+     0
+    ],
+    "x": [
+     0,
+     0
+    ]
+   }
+  }
+ },
+ {
+  "name": "node_KANLinear",
+  "graph": {
+   "schema": 1,
+   "nodes": [
+    {
+     "id": "x",
+     "type": "Input",
+     "params": {
+      "shape": [
+       "B",
+       "T",
+       16
+      ],
+      "dtype": "f32"
+     }
+    },
+    {
+     "id": "n",
+     "type": "KANLinear",
+     "params": {
+      "in": 16,
+      "out": 5,
+      "grid": 6,
+      "range": 1.5
+     }
+    },
+    {
+     "id": "o",
+     "type": "Output"
+    }
+   ],
+   "edges": [
+    [
+     "x.out",
+     "n.in"
+    ],
+    [
+     "n.out",
+     "o.in"
+    ]
+   ]
+  },
+  "expected": {
+   "ok": true,
+   "errors": [],
+   "ports": {
+    "n.in": {
+     "shape": [
+      "B",
+      "T",
+      16
+     ],
+     "dtype": "f32"
+    },
+    "n.out": {
+     "shape": [
+      "B",
+      "T",
+      5
+     ],
+     "dtype": "f32"
+    },
+    "o.in": {
+     "shape": [
+      "B",
+      "T",
+      5
+     ],
+     "dtype": "f32"
+    },
+    "x.out": {
+     "shape": [
+      "B",
+      "T",
+      16
+     ],
+     "dtype": "f32"
+    }
+   },
+   "params": {
+    "n": [
+     560,
+     560
+    ],
+    "o": [
+     0,
+     0
+    ],
+    "x": [
+     0,
+     0
+    ]
+   }
+  }
+ },
+ {
+  "name": "node_ECA",
+  "graph": {
+   "schema": 1,
+   "nodes": [
+    {
+     "id": "x",
+     "type": "Input",
+     "params": {
+      "shape": [
+       "B",
+       4,
+       8,
+       8
+      ],
+      "dtype": "f32"
+     }
+    },
+    {
+     "id": "n",
+     "type": "ECA",
+     "params": {
+      "kernel": 5
+     }
+    },
+    {
+     "id": "o",
+     "type": "Output"
+    }
+   ],
+   "edges": [
+    [
+     "x.out",
+     "n.in"
+    ],
+    [
+     "n.out",
+     "o.in"
+    ]
+   ]
+  },
+  "expected": {
+   "ok": true,
+   "errors": [],
+   "ports": {
+    "n.in": {
+     "shape": [
+      "B",
+      4,
+      8,
+      8
+     ],
+     "dtype": "f32"
+    },
+    "n.out": {
+     "shape": [
+      "B",
+      4,
+      8,
+      8
+     ],
+     "dtype": "f32"
+    },
+    "o.in": {
+     "shape": [
+      "B",
+      4,
+      8,
+      8
+     ],
+     "dtype": "f32"
+    },
+    "x.out": {
+     "shape": [
+      "B",
+      4,
+      8,
+      8
+     ],
+     "dtype": "f32"
+    }
+   },
+   "params": {
+    "n": [
+     5,
+     5
+    ],
+    "o": [
+     0,
+     0
+    ],
+    "x": [
+     0,
+     0
+    ]
+   }
+  }
+ },
+ {
+  "name": "node_SpectralConv2d",
+  "graph": {
+   "schema": 1,
+   "nodes": [
+    {
+     "id": "x",
+     "type": "Input",
+     "params": {
+      "shape": [
+       "B",
+       4,
+       8,
+       10
+      ],
+      "dtype": "f32"
+     }
+    },
+    {
+     "id": "n",
+     "type": "SpectralConv2d",
+     "params": {
+      "in_channels": 4,
+      "out_channels": 3,
+      "modes": 3
+     }
+    },
+    {
+     "id": "o",
+     "type": "Output"
+    }
+   ],
+   "edges": [
+    [
+     "x.out",
+     "n.in"
+    ],
+    [
+     "n.out",
+     "o.in"
+    ]
+   ]
+  },
+  "expected": {
+   "ok": true,
+   "errors": [],
+   "ports": {
+    "n.in": {
+     "shape": [
+      "B",
+      4,
+      8,
+      10
+     ],
+     "dtype": "f32"
+    },
+    "n.out": {
+     "shape": [
+      "B",
+      3,
+      8,
+      10
+     ],
+     "dtype": "f32"
+    },
+    "o.in": {
+     "shape": [
+      "B",
+      3,
+      8,
+      10
+     ],
+     "dtype": "f32"
+    },
+    "x.out": {
+     "shape": [
+      "B",
+      4,
+      8,
+      10
+     ],
+     "dtype": "f32"
+    }
+   },
+   "params": {
+    "n": [
+     432,
+     432
+    ],
+    "o": [
+     0,
+     0
+    ],
+    "x": [
+     0,
+     0
+    ]
+   }
+  }
+ },
+ {
+  "name": "node_AttentionPool",
+  "graph": {
+   "schema": 1,
+   "nodes": [
+    {
+     "id": "x",
+     "type": "Input",
+     "params": {
+      "shape": [
+       "B",
+       "T",
+       16
+      ],
+      "dtype": "f32"
+     }
+    },
+    {
+     "id": "n",
+     "type": "AttentionPool",
+     "params": {
+      "dim": 16,
+      "heads": 2
+     }
+    },
+    {
+     "id": "o",
+     "type": "Output"
+    }
+   ],
+   "edges": [
+    [
+     "x.out",
+     "n.in"
+    ],
+    [
+     "n.out",
+     "o.in"
+    ]
+   ]
+  },
+  "expected": {
+   "ok": true,
+   "errors": [],
+   "ports": {
+    "n.in": {
+     "shape": [
+      "B",
+      "T",
+      16
+     ],
+     "dtype": "f32"
+    },
+    "n.out": {
+     "shape": [
+      "B",
+      16
+     ],
+     "dtype": "f32"
+    },
+    "o.in": {
+     "shape": [
+      "B",
+      16
+     ],
+     "dtype": "f32"
+    },
+    "x.out": {
+     "shape": [
+      "B",
+      "T",
+      16
+     ],
+     "dtype": "f32"
+    }
+   },
+   "params": {
+    "n": [
+     832,
+     832
+    ],
+    "o": [
+     0,
+     0
+    ],
+    "x": [
+     0,
+     0
+    ]
+   }
+  }
+ },
+ {
+  "name": "node_AttentionPool_mask",
+  "graph": {
+   "schema": 1,
+   "nodes": [
+    {
+     "id": "x",
+     "type": "Input",
+     "params": {
+      "shape": [
+       "B",
+       "T",
+       16
+      ],
+      "dtype": "f32"
+     }
+    },
+    {
+     "id": "m",
+     "type": "Input",
+     "params": {
+      "shape": [
+       "B",
+       "T"
+      ],
+      "dtype": "i64",
+      "field": "mask"
+     }
+    },
+    {
+     "id": "n",
+     "type": "AttentionPool",
+     "params": {
+      "dim": 16,
+      "heads": 4
+     }
+    },
+    {
+     "id": "o",
+     "type": "Output"
+    }
+   ],
+   "edges": [
+    [
+     "x.out",
+     "n.in"
+    ],
+    [
+     "m.out",
+     "n.mask"
+    ],
+    [
+     "n.out",
+     "o.in"
+    ]
+   ]
+  },
+  "expected": {
+   "ok": true,
+   "errors": [],
+   "ports": {
+    "m.out": {
+     "shape": [
+      "B",
+      "T"
+     ],
+     "dtype": "i64"
+    },
+    "n.in": {
+     "shape": [
+      "B",
+      "T",
+      16
+     ],
+     "dtype": "f32"
+    },
+    "n.mask": {
+     "shape": [
+      "B",
+      "T"
+     ],
+     "dtype": "i64"
+    },
+    "n.out": {
+     "shape": [
+      "B",
+      16
+     ],
+     "dtype": "f32"
+    },
+    "o.in": {
+     "shape": [
+      "B",
+      16
+     ],
+     "dtype": "f32"
+    },
+    "x.out": {
+     "shape": [
+      "B",
+      "T",
+      16
+     ],
+     "dtype": "f32"
+    }
+   },
+   "params": {
+    "m": [
+     0,
+     0
+    ],
+    "n": [
+     832,
+     832
+    ],
+    "o": [
+     0,
+     0
+    ],
+    "x": [
+     0,
+     0
+    ]
+   }
+  }
+ },
+ {
+  "name": "node_GeM",
+  "graph": {
+   "schema": 1,
+   "nodes": [
+    {
+     "id": "x",
+     "type": "Input",
+     "params": {
+      "shape": [
+       "B",
+       4,
+       8,
+       8
+      ],
+      "dtype": "f32"
+     }
+    },
+    {
+     "id": "n",
+     "type": "GeM"
+    },
+    {
+     "id": "o",
+     "type": "Output"
+    }
+   ],
+   "edges": [
+    [
+     "x.out",
+     "n.in"
+    ],
+    [
+     "n.out",
+     "o.in"
+    ]
+   ]
+  },
+  "expected": {
+   "ok": true,
+   "errors": [],
+   "ports": {
+    "n.in": {
+     "shape": [
+      "B",
+      4,
+      8,
+      8
+     ],
+     "dtype": "f32"
+    },
+    "n.out": {
+     "shape": [
+      "B",
+      4
+     ],
+     "dtype": "f32"
+    },
+    "o.in": {
+     "shape": [
+      "B",
+      4
+     ],
+     "dtype": "f32"
+    },
+    "x.out": {
+     "shape": [
+      "B",
+      4,
+      8,
+      8
+     ],
+     "dtype": "f32"
+    }
+   },
+   "params": {
+    "n": [
+     1,
+     1
+    ],
+    "o": [
+     0,
+     0
+    ],
+    "x": [
+     0,
+     0
+    ]
+   }
+  }
+ },
+ {
+  "name": "node_BlurPool",
+  "graph": {
+   "schema": 1,
+   "nodes": [
+    {
+     "id": "x",
+     "type": "Input",
+     "params": {
+      "shape": [
+       "B",
+       4,
+       9,
+       8
+      ],
+      "dtype": "f32"
+     }
+    },
+    {
+     "id": "n",
+     "type": "BlurPool"
+    },
+    {
+     "id": "o",
+     "type": "Output"
+    }
+   ],
+   "edges": [
+    [
+     "x.out",
+     "n.in"
+    ],
+    [
+     "n.out",
+     "o.in"
+    ]
+   ]
+  },
+  "expected": {
+   "ok": true,
+   "errors": [],
+   "ports": {
+    "n.in": {
+     "shape": [
+      "B",
+      4,
+      9,
+      8
+     ],
+     "dtype": "f32"
+    },
+    "n.out": {
+     "shape": [
+      "B",
+      4,
+      5,
+      4
+     ],
+     "dtype": "f32"
+    },
+    "o.in": {
+     "shape": [
+      "B",
+      4,
+      5,
+      4
+     ],
+     "dtype": "f32"
+    },
+    "x.out": {
+     "shape": [
+      "B",
+      4,
+      9,
+      8
+     ],
+     "dtype": "f32"
+    }
+   },
+   "params": {
+    "n": [
+     0,
+     0
+    ],
+    "o": [
+     0,
+     0
+    ],
+    "x": [
+     0,
+     0
+    ]
+   }
+  }
+ },
+ {
+  "name": "node_RGLRU",
+  "graph": {
+   "schema": 1,
+   "nodes": [
+    {
+     "id": "x",
+     "type": "Input",
+     "params": {
+      "shape": [
+       "B",
+       "T",
+       16
+      ],
+      "dtype": "f32"
+     }
+    },
+    {
+     "id": "n",
+     "type": "RGLRU",
+     "params": {
+      "dim": 16
+     }
+    },
+    {
+     "id": "o",
+     "type": "Output"
+    }
+   ],
+   "edges": [
+    [
+     "x.out",
+     "n.in"
+    ],
+    [
+     "n.out",
+     "o.in"
+    ]
+   ]
+  },
+  "expected": {
+   "ok": true,
+   "errors": [],
+   "ports": {
+    "n.in": {
+     "shape": [
+      "B",
+      "T",
+      16
+     ],
+     "dtype": "f32"
+    },
+    "n.out": {
+     "shape": [
+      "B",
+      "T",
+      16
+     ],
+     "dtype": "f32"
+    },
+    "o.in": {
+     "shape": [
+      "B",
+      "T",
+      16
+     ],
+     "dtype": "f32"
+    },
+    "x.out": {
+     "shape": [
+      "B",
+      "T",
+      16
+     ],
+     "dtype": "f32"
+    }
+   },
+   "params": {
+    "n": [
+     560,
+     560
+    ],
+    "o": [
+     0,
+     0
+    ],
+    "x": [
+     0,
+     0
+    ]
+   }
+  }
+ },
+ {
+  "name": "node_TokenShift",
+  "graph": {
+   "schema": 1,
+   "nodes": [
+    {
+     "id": "x",
+     "type": "Input",
+     "params": {
+      "shape": [
+       "B",
+       "T",
+       16
+      ],
+      "dtype": "f32"
+     }
+    },
+    {
+     "id": "n",
+     "type": "TokenShift",
+     "params": {
+      "dim": 16
+     }
+    },
+    {
+     "id": "o",
+     "type": "Output"
+    }
+   ],
+   "edges": [
+    [
+     "x.out",
+     "n.in"
+    ],
+    [
+     "n.out",
+     "o.in"
+    ]
+   ]
+  },
+  "expected": {
+   "ok": true,
+   "errors": [],
+   "ports": {
+    "n.in": {
+     "shape": [
+      "B",
+      "T",
+      16
+     ],
+     "dtype": "f32"
+    },
+    "n.out": {
+     "shape": [
+      "B",
+      "T",
+      16
+     ],
+     "dtype": "f32"
+    },
+    "o.in": {
+     "shape": [
+      "B",
+      "T",
+      16
+     ],
+     "dtype": "f32"
+    },
+    "x.out": {
+     "shape": [
+      "B",
+      "T",
+      16
+     ],
+     "dtype": "f32"
+    }
+   },
+   "params": {
+    "n": [
+     16,
+     16
+    ],
+    "o": [
+     0,
+     0
+    ],
+    "x": [
+     0,
+     0
+    ]
+   }
+  }
+ },
+ {
+  "name": "node_FourierMix",
+  "graph": {
+   "schema": 1,
+   "nodes": [
+    {
+     "id": "x",
+     "type": "Input",
+     "params": {
+      "shape": [
+       "B",
+       "T",
+       16
+      ],
+      "dtype": "f32"
+     }
+    },
+    {
+     "id": "n",
+     "type": "FourierMix"
+    },
+    {
+     "id": "o",
+     "type": "Output"
+    }
+   ],
+   "edges": [
+    [
+     "x.out",
+     "n.in"
+    ],
+    [
+     "n.out",
+     "o.in"
+    ]
+   ]
+  },
+  "expected": {
+   "ok": true,
+   "errors": [],
+   "ports": {
+    "n.in": {
+     "shape": [
+      "B",
+      "T",
+      16
+     ],
+     "dtype": "f32"
+    },
+    "n.out": {
+     "shape": [
+      "B",
+      "T",
+      16
+     ],
+     "dtype": "f32"
+    },
+    "o.in": {
+     "shape": [
+      "B",
+      "T",
+      16
+     ],
+     "dtype": "f32"
+    },
+    "x.out": {
+     "shape": [
+      "B",
+      "T",
+      16
+     ],
+     "dtype": "f32"
+    }
+   },
+   "params": {
+    "n": [
+     0,
+     0
+    ],
+    "o": [
+     0,
+     0
+    ],
+    "x": [
+     0,
+     0
+    ]
+   }
+  }
+ },
+ {
+  "name": "node_FourierFeatures",
+  "graph": {
+   "schema": 1,
+   "nodes": [
+    {
+     "id": "x",
+     "type": "Input",
+     "params": {
+      "shape": [
+       "B",
+       2
+      ],
+      "dtype": "f32"
+     }
+    },
+    {
+     "id": "n",
+     "type": "FourierFeatures",
+     "params": {
+      "in": 2,
+      "out": 12,
+      "scale": 4.0
+     }
+    },
+    {
+     "id": "o",
+     "type": "Output"
+    }
+   ],
+   "edges": [
+    [
+     "x.out",
+     "n.in"
+    ],
+    [
+     "n.out",
+     "o.in"
+    ]
+   ]
+  },
+  "expected": {
+   "ok": true,
+   "errors": [],
+   "ports": {
+    "n.in": {
+     "shape": [
+      "B",
+      2
+     ],
+     "dtype": "f32"
+    },
+    "n.out": {
+     "shape": [
+      "B",
+      12
+     ],
+     "dtype": "f32"
+    },
+    "o.in": {
+     "shape": [
+      "B",
+      12
+     ],
+     "dtype": "f32"
+    },
+    "x.out": {
+     "shape": [
+      "B",
+      2
+     ],
+     "dtype": "f32"
+    }
+   },
+   "params": {
+    "n": [
+     0,
+     0
+    ],
+    "o": [
+     0,
+     0
+    ],
+    "x": [
+     0,
+     0
+    ]
+   }
+  }
+ },
+ {
+  "name": "node_GRN",
+  "graph": {
+   "schema": 1,
+   "nodes": [
+    {
+     "id": "x",
+     "type": "Input",
+     "params": {
+      "shape": [
+       "B",
+       4,
+       8,
+       8
+      ],
+      "dtype": "f32"
+     }
+    },
+    {
+     "id": "n",
+     "type": "GRN",
+     "params": {
+      "channels": 4
+     }
+    },
+    {
+     "id": "o",
+     "type": "Output"
+    }
+   ],
+   "edges": [
+    [
+     "x.out",
+     "n.in"
+    ],
+    [
+     "n.out",
+     "o.in"
+    ]
+   ]
+  },
+  "expected": {
+   "ok": true,
+   "errors": [],
+   "ports": {
+    "n.in": {
+     "shape": [
+      "B",
+      4,
+      8,
+      8
+     ],
+     "dtype": "f32"
+    },
+    "n.out": {
+     "shape": [
+      "B",
+      4,
+      8,
+      8
+     ],
+     "dtype": "f32"
+    },
+    "o.in": {
+     "shape": [
+      "B",
+      4,
+      8,
+      8
+     ],
+     "dtype": "f32"
+    },
+    "x.out": {
+     "shape": [
+      "B",
+      4,
+      8,
+      8
+     ],
+     "dtype": "f32"
+    }
+   },
+   "params": {
+    "n": [
+     8,
+     8
+    ],
+    "o": [
+     0,
+     0
+    ],
+    "x": [
+     0,
+     0
+    ]
+   }
+  }
+ },
+ {
+  "name": "node_Compare_Where",
+  "graph": {
+   "schema": 1,
+   "nodes": [
+    {
+     "id": "x",
+     "type": "Input",
+     "params": {
+      "shape": [
+       "B",
+       "T",
+       16
+      ],
+      "dtype": "f32"
+     }
+    },
+    {
+     "id": "c",
+     "type": "Compare",
+     "params": {
+      "value": 0.5
+     }
+    },
+    {
+     "id": "neg",
+     "type": "Scale",
+     "params": {
+      "factor": -1.0
+     }
+    },
+    {
+     "id": "n",
+     "type": "Where"
+    },
+    {
+     "id": "o",
+     "type": "Output"
+    }
+   ],
+   "edges": [
+    [
+     "x.out",
+     "c.a"
+    ],
+    [
+     "x.out",
+     "neg.in"
+    ],
+    [
+     "c.out",
+     "n.cond"
+    ],
+    [
+     "x.out",
+     "n.a"
+    ],
+    [
+     "neg.out",
+     "n.b"
+    ],
+    [
+     "n.out",
+     "o.in"
+    ]
+   ]
+  },
+  "expected": {
+   "ok": true,
+   "errors": [],
+   "ports": {
+    "c.a": {
+     "shape": [
+      "B",
+      "T",
+      16
+     ],
+     "dtype": "f32"
+    },
+    "c.out": {
+     "shape": [
+      "B",
+      "T",
+      16
+     ],
+     "dtype": "bool"
+    },
+    "n.a": {
+     "shape": [
+      "B",
+      "T",
+      16
+     ],
+     "dtype": "f32"
+    },
+    "n.b": {
+     "shape": [
+      "B",
+      "T",
+      16
+     ],
+     "dtype": "f32"
+    },
+    "n.cond": {
+     "shape": [
+      "B",
+      "T",
+      16
+     ],
+     "dtype": "bool"
+    },
+    "n.out": {
+     "shape": [
+      "B",
+      "T",
+      16
+     ],
+     "dtype": "f32"
+    },
+    "neg.in": {
+     "shape": [
+      "B",
+      "T",
+      16
+     ],
+     "dtype": "f32"
+    },
+    "neg.out": {
+     "shape": [
+      "B",
+      "T",
+      16
+     ],
+     "dtype": "f32"
+    },
+    "o.in": {
+     "shape": [
+      "B",
+      "T",
+      16
+     ],
+     "dtype": "f32"
+    },
+    "x.out": {
+     "shape": [
+      "B",
+      "T",
+      16
+     ],
+     "dtype": "f32"
+    }
+   },
+   "params": {
+    "c": [
+     0,
+     0
+    ],
+    "n": [
+     0,
+     0
+    ],
+    "neg": [
+     0,
+     0
+    ],
+    "o": [
+     0,
+     0
+    ],
+    "x": [
+     0,
+     0
+    ]
+   }
+  }
+ },
+ {
+  "name": "node_Compare_two",
+  "graph": {
+   "schema": 1,
+   "nodes": [
+    {
+     "id": "x",
+     "type": "Input",
+     "params": {
+      "shape": [
+       "B",
+       "T",
+       16
+      ],
+      "dtype": "f32"
+     }
+    },
+    {
+     "id": "y",
+     "type": "Input",
+     "params": {
+      "shape": [
+       "B",
+       1,
+       16
+      ],
+      "dtype": "f32",
+      "field": "z"
+     }
+    },
+    {
+     "id": "n",
+     "type": "Compare",
+     "params": {
+      "op": "le"
+     }
+    },
+    {
+     "id": "o",
+     "type": "Output"
+    }
+   ],
+   "edges": [
+    [
+     "x.out",
+     "n.a"
+    ],
+    [
+     "y.out",
+     "n.b"
+    ],
+    [
+     "n.out",
+     "o.in"
+    ]
+   ]
+  },
+  "expected": {
+   "ok": true,
+   "errors": [],
+   "ports": {
+    "n.a": {
+     "shape": [
+      "B",
+      "T",
+      16
+     ],
+     "dtype": "f32"
+    },
+    "n.b": {
+     "shape": [
+      "B",
+      1,
+      16
+     ],
+     "dtype": "f32"
+    },
+    "n.out": {
+     "shape": [
+      "B",
+      "T",
+      16
+     ],
+     "dtype": "bool"
+    },
+    "o.in": {
+     "shape": [
+      "B",
+      "T",
+      16
+     ],
+     "dtype": "bool"
+    },
+    "x.out": {
+     "shape": [
+      "B",
+      "T",
+      16
+     ],
+     "dtype": "f32"
+    },
+    "y.out": {
+     "shape": [
+      "B",
+      1,
+      16
+     ],
+     "dtype": "f32"
+    }
+   },
+   "params": {
+    "n": [
+     0,
+     0
+    ],
+    "o": [
+     0,
+     0
+    ],
+    "x": [
+     0,
+     0
+    ],
+    "y": [
+     0,
+     0
+    ]
+   }
+  }
+ },
+ {
+  "name": "node_VectorNorm",
+  "graph": {
+   "schema": 1,
+   "nodes": [
+    {
+     "id": "x",
+     "type": "Input",
+     "params": {
+      "shape": [
+       "B",
+       "T",
+       16
+      ],
+      "dtype": "f32"
+     }
+    },
+    {
+     "id": "n",
+     "type": "VectorNorm",
+     "params": {
+      "ord": 1.0,
+      "keepdim": true
+     }
+    },
+    {
+     "id": "o",
+     "type": "Output"
+    }
+   ],
+   "edges": [
+    [
+     "x.out",
+     "n.in"
+    ],
+    [
+     "n.out",
+     "o.in"
+    ]
+   ]
+  },
+  "expected": {
+   "ok": true,
+   "errors": [],
+   "ports": {
+    "n.in": {
+     "shape": [
+      "B",
+      "T",
+      16
+     ],
+     "dtype": "f32"
+    },
+    "n.out": {
+     "shape": [
+      "B",
+      "T",
+      1
+     ],
+     "dtype": "f32"
+    },
+    "o.in": {
+     "shape": [
+      "B",
+      "T",
+      1
+     ],
+     "dtype": "f32"
+    },
+    "x.out": {
+     "shape": [
+      "B",
+      "T",
+      16
+     ],
+     "dtype": "f32"
+    }
+   },
+   "params": {
+    "n": [
+     0,
+     0
+    ],
+    "o": [
+     0,
+     0
+    ],
+    "x": [
+     0,
+     0
+    ]
+   }
+  }
+ },
+ {
+  "name": "node_Gather",
+  "graph": {
+   "schema": 1,
+   "nodes": [
+    {
+     "id": "x",
+     "type": "Input",
+     "params": {
+      "shape": [
+       "B",
+       5,
+       16
+      ],
+      "dtype": "f32"
+     }
+    },
+    {
+     "id": "i",
+     "type": "Input",
+     "params": {
+      "shape": [
+       "B",
+       3
+      ],
+      "dtype": "i64",
+      "field": "i"
+     }
+    },
+    {
+     "id": "n",
+     "type": "Gather"
+    },
+    {
+     "id": "o",
+     "type": "Output"
+    }
+   ],
+   "edges": [
+    [
+     "x.out",
+     "n.in"
+    ],
+    [
+     "i.out",
+     "n.index"
+    ],
+    [
+     "n.out",
+     "o.in"
+    ]
+   ]
+  },
+  "expected": {
+   "ok": true,
+   "errors": [],
+   "ports": {
+    "i.out": {
+     "shape": [
+      "B",
+      3
+     ],
+     "dtype": "i64"
+    },
+    "n.in": {
+     "shape": [
+      "B",
+      5,
+      16
+     ],
+     "dtype": "f32"
+    },
+    "n.index": {
+     "shape": [
+      "B",
+      3
+     ],
+     "dtype": "i64"
+    },
+    "n.out": {
+     "shape": [
+      "B",
+      3,
+      16
+     ],
+     "dtype": "f32"
+    },
+    "o.in": {
+     "shape": [
+      "B",
+      3,
+      16
+     ],
+     "dtype": "f32"
+    },
+    "x.out": {
+     "shape": [
+      "B",
+      5,
+      16
+     ],
+     "dtype": "f32"
+    }
+   },
+   "params": {
+    "i": [
+     0,
+     0
+    ],
+    "n": [
+     0,
+     0
+    ],
+    "o": [
+     0,
+     0
+    ],
+    "x": [
+     0,
+     0
+    ]
+   }
+  }
+ },
+ {
+  "name": "node_Roll",
+  "graph": {
+   "schema": 1,
+   "nodes": [
+    {
+     "id": "x",
+     "type": "Input",
+     "params": {
+      "shape": [
+       "B",
+       "T",
+       16
+      ],
+      "dtype": "f32"
+     }
+    },
+    {
+     "id": "n",
+     "type": "Roll",
+     "params": {
+      "shift": -1,
+      "dim": -2
+     }
+    },
+    {
+     "id": "o",
+     "type": "Output"
+    }
+   ],
+   "edges": [
+    [
+     "x.out",
+     "n.in"
+    ],
+    [
+     "n.out",
+     "o.in"
+    ]
+   ]
+  },
+  "expected": {
+   "ok": true,
+   "errors": [],
+   "ports": {
+    "n.in": {
+     "shape": [
+      "B",
+      "T",
+      16
+     ],
+     "dtype": "f32"
+    },
+    "n.out": {
+     "shape": [
+      "B",
+      "T",
+      16
+     ],
+     "dtype": "f32"
+    },
+    "o.in": {
+     "shape": [
+      "B",
+      "T",
+      16
+     ],
+     "dtype": "f32"
+    },
+    "x.out": {
+     "shape": [
+      "B",
+      "T",
+      16
+     ],
+     "dtype": "f32"
+    }
+   },
+   "params": {
+    "n": [
+     0,
+     0
+    ],
+    "o": [
+     0,
+     0
+    ],
+    "x": [
+     0,
+     0
+    ]
+   }
+  }
+ },
+ {
+  "name": "node_Flip",
+  "graph": {
+   "schema": 1,
+   "nodes": [
+    {
+     "id": "x",
+     "type": "Input",
+     "params": {
+      "shape": [
+       "B",
+       "T",
+       16
+      ],
+      "dtype": "f32"
+     }
+    },
+    {
+     "id": "n",
+     "type": "Flip"
+    },
+    {
+     "id": "o",
+     "type": "Output"
+    }
+   ],
+   "edges": [
+    [
+     "x.out",
+     "n.in"
+    ],
+    [
+     "n.out",
+     "o.in"
+    ]
+   ]
+  },
+  "expected": {
+   "ok": true,
+   "errors": [],
+   "ports": {
+    "n.in": {
+     "shape": [
+      "B",
+      "T",
+      16
+     ],
+     "dtype": "f32"
+    },
+    "n.out": {
+     "shape": [
+      "B",
+      "T",
+      16
+     ],
+     "dtype": "f32"
+    },
+    "o.in": {
+     "shape": [
+      "B",
+      "T",
+      16
+     ],
+     "dtype": "f32"
+    },
+    "x.out": {
+     "shape": [
+      "B",
+      "T",
+      16
+     ],
+     "dtype": "f32"
+    }
+   },
+   "params": {
+    "n": [
+     0,
+     0
+    ],
+    "o": [
+     0,
+     0
+    ],
+    "x": [
+     0,
+     0
+    ]
+   }
+  }
+ },
+ {
+  "name": "node_FlowMatching",
+  "graph": {
+   "schema": 1,
+   "nodes": [
+    {
+     "id": "x",
+     "type": "Input",
+     "params": {
+      "shape": [
+       "B",
+       4,
+       8,
+       8
+      ],
+      "dtype": "f32"
+     }
+    },
+    {
+     "id": "n",
+     "type": "FlowMatching"
+    },
+    {
+     "id": "t",
+     "type": "TimestepEmbedding",
+     "params": {
+      "dim": 4
+     }
+    },
+    {
+     "id": "mse",
+     "type": "MSE"
+    },
+    {
+     "id": "o",
+     "type": "Output"
+    }
+   ],
+   "edges": [
+    [
+     "x.out",
+     "n.in"
+    ],
+    [
+     "n.noisy",
+     "mse.pred"
+    ],
+    [
+     "n.velocity",
+     "mse.target"
+    ],
+    [
+     "n.t",
+     "t.in"
+    ],
+    [
+     "t.out",
+     "o.in"
+    ]
+   ]
+  },
+  "expected": {
+   "ok": true,
+   "errors": [],
+   "ports": {
+    "mse.loss": {
+     "shape": [],
+     "dtype": "f32"
+    },
+    "mse.pred": {
+     "shape": [
+      "B",
+      4,
+      8,
+      8
+     ],
+     "dtype": "f32"
+    },
+    "mse.target": {
+     "shape": [
+      "B",
+      4,
+      8,
+      8
+     ],
+     "dtype": "f32"
+    },
+    "n.in": {
+     "shape": [
+      "B",
+      4,
+      8,
+      8
+     ],
+     "dtype": "f32"
+    },
+    "n.noisy": {
+     "shape": [
+      "B",
+      4,
+      8,
+      8
+     ],
+     "dtype": "f32"
+    },
+    "n.t": {
+     "shape": [
+      "B"
+     ],
+     "dtype": "f32"
+    },
+    "n.velocity": {
+     "shape": [
+      "B",
+      4,
+      8,
+      8
+     ],
+     "dtype": "f32"
+    },
+    "o.in": {
+     "shape": [
+      "B",
+      4
+     ],
+     "dtype": "f32"
+    },
+    "t.in": {
+     "shape": [
+      "B"
+     ],
+     "dtype": "f32"
+    },
+    "t.out": {
+     "shape": [
+      "B",
+      4
+     ],
+     "dtype": "f32"
+    },
+    "x.out": {
+     "shape": [
+      "B",
+      4,
+      8,
+      8
+     ],
+     "dtype": "f32"
+    }
+   },
+   "params": {
+    "mse": [
+     0,
+     0
+    ],
+    "n": [
+     0,
+     0
+    ],
+    "o": [
+     0,
+     0
+    ],
+    "t": [
+     148,
+     148
+    ],
+    "x": [
+     0,
+     0
+    ]
+   }
+  }
+ },
+ {
+  "name": "node_FSQ",
+  "graph": {
+   "schema": 1,
+   "nodes": [
+    {
+     "id": "x",
+     "type": "Input",
+     "params": {
+      "shape": [
+       "B",
+       "T",
+       3
+      ],
+      "dtype": "f32"
+     }
+    },
+    {
+     "id": "n",
+     "type": "FSQ",
+     "params": {
+      "levels": [
+       8,
+       5,
+       2
+      ]
+     }
+    },
+    {
+     "id": "o",
+     "type": "Output"
+    },
+    {
+     "id": "o2",
+     "type": "Output",
+     "params": {
+      "name": "codes"
+     }
+    }
+   ],
+   "edges": [
+    [
+     "x.out",
+     "n.in"
+    ],
+    [
+     "n.out",
+     "o.in"
+    ],
+    [
+     "n.indices",
+     "o2.in"
+    ]
+   ]
+  },
+  "expected": {
+   "ok": true,
+   "errors": [],
+   "ports": {
+    "n.in": {
+     "shape": [
+      "B",
+      "T",
+      3
+     ],
+     "dtype": "f32"
+    },
+    "n.indices": {
+     "shape": [
+      "B",
+      "T"
+     ],
+     "dtype": "i64"
+    },
+    "n.out": {
+     "shape": [
+      "B",
+      "T",
+      3
+     ],
+     "dtype": "f32"
+    },
+    "o.in": {
+     "shape": [
+      "B",
+      "T",
+      3
+     ],
+     "dtype": "f32"
+    },
+    "o2.in": {
+     "shape": [
+      "B",
+      "T"
+     ],
+     "dtype": "i64"
+    },
+    "x.out": {
+     "shape": [
+      "B",
+      "T",
+      3
+     ],
+     "dtype": "f32"
+    }
+   },
+   "params": {
+    "n": [
+     0,
+     0
+    ],
+    "o": [
+     0,
+     0
+    ],
+    "o2": [
+     0,
+     0
+    ],
+    "x": [
+     0,
+     0
+    ]
+   }
+  }
+ },
+ {
+  "name": "node_loss_Distillation",
+  "graph": {
+   "schema": 1,
+   "nodes": [
+    {
+     "id": "i0",
+     "type": "Input",
+     "params": {
+      "shape": [
+       "B",
+       "T",
+       5
+      ],
+      "dtype": "f32",
+      "field": "x"
+     }
+    },
+    {
+     "id": "i1",
+     "type": "Input",
+     "params": {
+      "shape": [
+       "B",
+       "T",
+       5
+      ],
+      "dtype": "f32",
+      "field": "f1"
+     }
+    },
+    {
+     "id": "n",
+     "type": "Distillation"
+    }
+   ],
+   "edges": [
+    [
+     "i0.out",
+     "n.student"
+    ],
+    [
+     "i1.out",
+     "n.teacher"
+    ]
+   ]
+  },
+  "expected": {
+   "ok": true,
+   "errors": [],
+   "ports": {
+    "i0.out": {
+     "shape": [
+      "B",
+      "T",
+      5
+     ],
+     "dtype": "f32"
+    },
+    "i1.out": {
+     "shape": [
+      "B",
+      "T",
+      5
+     ],
+     "dtype": "f32"
+    },
+    "n.loss": {
+     "shape": [],
+     "dtype": "f32"
+    },
+    "n.student": {
+     "shape": [
+      "B",
+      "T",
+      5
+     ],
+     "dtype": "f32"
+    },
+    "n.teacher": {
+     "shape": [
+      "B",
+      "T",
+      5
+     ],
+     "dtype": "f32"
+    }
+   },
+   "params": {
+    "i0": [
+     0,
+     0
+    ],
+    "i1": [
+     0,
+     0
+    ],
+    "n": [
+     0,
+     0
+    ]
+   }
+  }
+ },
+ {
+  "name": "node_loss_SigmoidContrastive",
+  "graph": {
+   "schema": 1,
+   "nodes": [
+    {
+     "id": "i0",
+     "type": "Input",
+     "params": {
+      "shape": [
+       "B",
+       6
+      ],
+      "dtype": "f32",
+      "field": "x"
+     }
+    },
+    {
+     "id": "i1",
+     "type": "Input",
+     "params": {
+      "shape": [
+       "B",
+       6
+      ],
+      "dtype": "f32",
+      "field": "f1"
+     }
+    },
+    {
+     "id": "n",
+     "type": "SigmoidContrastive"
+    }
+   ],
+   "edges": [
+    [
+     "i0.out",
+     "n.a"
+    ],
+    [
+     "i1.out",
+     "n.b"
+    ]
+   ]
+  },
+  "expected": {
+   "ok": true,
+   "errors": [],
+   "ports": {
+    "i0.out": {
+     "shape": [
+      "B",
+      6
+     ],
+     "dtype": "f32"
+    },
+    "i1.out": {
+     "shape": [
+      "B",
+      6
+     ],
+     "dtype": "f32"
+    },
+    "n.a": {
+     "shape": [
+      "B",
+      6
+     ],
+     "dtype": "f32"
+    },
+    "n.b": {
+     "shape": [
+      "B",
+      6
+     ],
+     "dtype": "f32"
+    },
+    "n.loss": {
+     "shape": [],
+     "dtype": "f32"
+    }
+   },
+   "params": {
+    "i0": [
+     0,
+     0
+    ],
+    "i1": [
+     0,
+     0
+    ],
+    "n": [
+     0,
+     0
+    ]
+   }
+  }
+ },
+ {
+  "name": "node_loss_VICReg",
+  "graph": {
+   "schema": 1,
+   "nodes": [
+    {
+     "id": "i0",
+     "type": "Input",
+     "params": {
+      "shape": [
+       "B",
+       6
+      ],
+      "dtype": "f32",
+      "field": "x"
+     }
+    },
+    {
+     "id": "i1",
+     "type": "Input",
+     "params": {
+      "shape": [
+       "B",
+       6
+      ],
+      "dtype": "f32",
+      "field": "f1"
+     }
+    },
+    {
+     "id": "n",
+     "type": "VICReg"
+    }
+   ],
+   "edges": [
+    [
+     "i0.out",
+     "n.a"
+    ],
+    [
+     "i1.out",
+     "n.b"
+    ]
+   ]
+  },
+  "expected": {
+   "ok": true,
+   "errors": [],
+   "ports": {
+    "i0.out": {
+     "shape": [
+      "B",
+      6
+     ],
+     "dtype": "f32"
+    },
+    "i1.out": {
+     "shape": [
+      "B",
+      6
+     ],
+     "dtype": "f32"
+    },
+    "n.a": {
+     "shape": [
+      "B",
+      6
+     ],
+     "dtype": "f32"
+    },
+    "n.b": {
+     "shape": [
+      "B",
+      6
+     ],
+     "dtype": "f32"
+    },
+    "n.loss": {
+     "shape": [],
+     "dtype": "f32"
+    }
+   },
+   "params": {
+    "i0": [
+     0,
+     0
+    ],
+    "i1": [
+     0,
+     0
+    ],
+    "n": [
+     0,
+     0
+    ]
+   }
+  }
+ },
+ {
   "name": "node_block_pre_ln_block",
   "graph": {
    "schema": 1,

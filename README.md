@@ -13,7 +13,7 @@ Draw a model architecture as a graph, read the PyTorch it generates, and train i
 </picture>
 
 Shapes are inferred on every connection as you build, so a mismatch shows up on the canvas before anything runs. The
-library has 155 node types and 22 complete models, from LeNet-5 to Mixtral 8×7B. Where a parameter count has been
+library has 179 node types and 22 complete models, from LeNet-5 to Mixtral 8×7B. Where a parameter count has been
 published for one of them (11 models), the graph matches it exactly.
 
 ## Install

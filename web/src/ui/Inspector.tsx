@@ -5,7 +5,7 @@ import { Select } from "./Select";
 import { api } from "../api/client";
 import { adaptDefaults, splitRef, type Issue } from "../ir/analyze";
 import { bulkAdapt, getBody, renameNode, setParam, updateNode } from "../ir/ops";
-import { TYPES, expandDefaults, linearTargetsOf, outFeaturesOf, weightsOf } from "../ir/registry";
+import { FAMILIES, TYPES, expandDefaults, linearTargetsOf, outFeaturesOf, weightsOf } from "../ir/registry";
 import type { Adapt, Node } from "../ir/types";
 import { useAnalysis, useIssues, useStore } from "../state/store";
 import { ModelOverview } from "./JobPanel";
@@ -440,7 +440,7 @@ function NodePanel({ node }: { node: Node }) {
   return (
     <>
       <div ref={firstRef} className="px-4 pt-3 pb-3">
-        <div className="text-label text-muted">{t?.category} · {node.type}</div>
+        <div className="text-label text-muted">{node.type}{t && <span> in {FAMILIES[t.category]}</span>}</div>
         <div className="mt-1 mb-2">
           <Field
             value={node.label ?? ""}

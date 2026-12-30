@@ -22,7 +22,7 @@ _cache: dict[str, Any] = {}
 # convolution over time...) is not here, and such a model re-runs the whole sequence per token.
 PER_POSITION = {
     "Input", "Output", "Embedding", "PositionalEmbedding", "Attention", "Linear", "LayerNorm", "RMSNorm", "DyT", "LayerScale",
-    "MLP", "GatedMLP", "MoE", "Dropout", "DropPath", "Add", "Sub", "Mul", "Scale", "AddConst", "GELU", "ReLU", "SiLU", "Swish",
+    "MLP", "GatedMLP", "MoE", "KANLinear", "Dropout", "GaussianNoise", "DropPath", "Add", "Sub", "Mul", "Scale", "AddConst", "GELU", "ReLU", "SquaredReLU", "SiLU", "Swish",
     "Tanh", "Sigmoid", "Softplus", "Mish", "ELU", "LeakyReLU", "Identity", "StopGradient", "Cast", "Clamp", "Subgraph",
     "CrossEntropy",
 }

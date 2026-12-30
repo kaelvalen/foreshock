@@ -69,7 +69,7 @@ pause/resume/stop/resume-from-checkpoint, ablation, export/merge, NaN classifica
 
 ## Second round: catalogue, templates, parameterised blocks
 
-- **84 node types** (`src/weightsmith/core/nodes_more.py`): Conv1d/2d/3d, ConvTranspose2d, pooling and upsampling, BatchNorm/GroupNorm/InstanceNorm, LSTM/GRU/RNN (`out` and `last` outputs), Mamba, MoE (softmax top-k Mixtral, sigmoid + shared expert Llama 4), CrossAttention, RelativePositionBias, ClassToken, PatchEmbed, sinusoidal positions, tensor ops (Transpose, Permute, Select, Slice, Chunk, Reduce, MatMul, Flatten/Unflatten…), Reparameterize and 12 losses (Contrastive with hard negatives).
+- **84 node types** (`src/weightsmith/core/nodes/`): Conv1d/2d/3d, ConvTranspose2d, pooling and upsampling, BatchNorm/GroupNorm/InstanceNorm, LSTM/GRU/RNN (`out` and `last` outputs), Mamba, MoE (softmax top-k Mixtral, sigmoid + shared expert Llama 4), CrossAttention, RelativePositionBias, ClassToken, PatchEmbed, sinusoidal positions, tensor ops (Transpose, Permute, Select, Slice, Chunk, Reduce, MatMul, Flatten/Unflatten…), Reparameterize and 12 losses (Contrastive with hard negatives).
 - **Attention**: GQA, RoPE (llama3/linear scaling), NoPE + temperature, QK-norm (rms/l2), chunked attention, an extra bias input, a padding `mask` input.
 - **Parameterised subgraphs**: `"$C"`, `"$D*4"` inside a block; the instance overrides them with `args`. Inputs to a repeated block beyond the first N are passed as side inputs that stay the same on every repetition (encoder memory, a shared position bias, a padding mask). Code is generated as `class Basic(nn.Module): def __init__(self, C=64)`.
 - **Templates** (`templates.py`): 10 blocks, 17 models. All 11 models with a published count match it exactly: LeNet-5 61,706 · ResNet-18 11,689,512 · ViT-B/16 86,567,656 · BERT-base 109,482,240 · MiniLM-L12 117,653,760 · MPNet 109,486,464 · GPT-2 124,439,808 · Llama 3.2 1B 1,235,814,400 · Qwen2.5-1.5B 1,543,714,304 · Mixtral 8x7B 46,702,792,704 · Mamba-130M 129,135,360.
@@ -140,7 +140,7 @@ click.
 **Guidance**: an actionable start card on an empty canvas, a hint line that changes with the
 selection, and a concepts + shortcuts page on `?` (or Help in the top bar).
 
-**Node catalogue 84 → 132** (`src/weightsmith/core/nodes_extra.py`, `web/src/ir/rules_extra.ts`):
+**Node catalogue 84 → 132** (`src/weightsmith/core/nodes/`, `web/src/ir/rules/`):
 ReLU6, HardTanh, Hardsigmoid, Softsign, learned Swish and PReLU, GumbelSoftmax, Dropout2d ·
 Math (abs, exp, log, sqrt, square, sin…), Clamp, Pow, AddConst, Div, Maximum, Minimum, Einsum,
 Cumsum · Stack, Squeeze, Pad, Repeat, TopK, ArgMax, OneHot, Cast, StopGradient, Parameter
@@ -228,13 +228,20 @@ showing both side by side was confusing).
 
 ## Eighth round: recent architectures
 
-- **Nodes 134 → 155** (`src/weightsmith/core/nodes_frontier.py`, `web/src/ir/rules_frontier.ts`, classes in `src/weightsmith/codegen/blocks_frontier.py`): `GatedDeltaNet` (Qwen3-Next's linear layer; `decay=channel` is Kimi Delta Attention), `ShortConv` (Canon layers, the short conv of Mamba/DeltaNet), `MLAttention` (DeepSeek MLA, Hugging Face weight names, rotate-half RoPE), `DiffAttention`, `WindowAttention` (Swin, shifted windows), `NGramMemory` (DeepSeek Engram: hashed n-gram tables gated by the hidden state), `ProductKeyMemory`, `HyperExpand`/`HyperRead`/`HyperWrite` (mHC, Sinkhorn-projected stream mixing; the streams collapse with `Reduce`), `LayerNorm2d`, `FiLM`, `BitLinear` (b1.58, straight-through), `KeepTopK` (TopK SAEs), `ConvTranspose1d`/`3d`, `Spectrogram` (STFT + HTK mel filters, no torchaudio), `GAT`, `GIN`, `CTC`, `PreferenceLoss` (DPO, IPO, reference-free SimPO).
+- **Nodes 134 → 155** (`src/weightsmith/core/nodes/`, `web/src/ir/rules/`, classes in `src/weightsmith/codegen/blocks/`): `GatedDeltaNet` (Qwen3-Next's linear layer; `decay=channel` is Kimi Delta Attention), `ShortConv` (Canon layers, the short conv of Mamba/DeltaNet), `MLAttention` (DeepSeek MLA, Hugging Face weight names, rotate-half RoPE), `DiffAttention`, `WindowAttention` (Swin, shifted windows), `NGramMemory` (DeepSeek Engram: hashed n-gram tables gated by the hidden state), `ProductKeyMemory`, `HyperExpand`/`HyperRead`/`HyperWrite` (mHC, Sinkhorn-projected stream mixing; the streams collapse with `Reduce`), `LayerNorm2d`, `FiLM`, `BitLinear` (b1.58, straight-through), `KeepTopK` (TopK SAEs), `ConvTranspose1d`/`3d`, `Spectrogram` (STFT + HTK mel filters, no torchaudio), `GAT`, `GIN`, `CTC`, `PreferenceLoss` (DPO, IPO, reference-free SimPO).
 - **Attention**: `gate` (sigmoid output gate per head or channel, Qiu et al. 2025), `sinks` (gpt-oss: a zero key and value whose logit is learned, so SDPA still runs), `rotary_dim` (partial RoPE), and cross-layer wiring through ports: the optional output `kv` (keys after RoPE, values), the input `shared_kv` (reuse another layer's; `own_kv=false` drops the projections) and `v_first` (value residual, the average of this layer's values and the given ones; fixed 0.5, so no extra weights). Optional *outputs* are new: they exist only when connected, so an Attention without a `kv` edge generates the same call as before and returns one tensor.
 - **Subgraph**: recurrent depth (`repeat_train: [min, max]` drawn per training step, `repeat` at inference; needs `tie_weights`), `grad_last` (truncated backprop through the last k repeats, the rest under `no_grad`), `exit_tol` (stop at inference once a step moves the state by less than that fraction of its norm), and `capacity` (Mixture-of-Depths: a `Linear(D, 1)` router outside the block sends the top share of tokens through it; one B×T×D input and output only). Top-k over the sequence sees later tokens; causal sampling would need Raposo et al.'s predictor, not generated.
 - **MoE** `balance=bias`: DeepSeek-V3's auxiliary-loss-free balancing, a buffer bias on routing only, ±0.001 per step toward even load. **CrossEntropy** `shift`: score logits at t against the target at t + k (multi-token prediction heads).
 - **Data `preference`**: records `{prompt, chosen, rejected, ref_chosen?, ref_rejected?}` → `x`, `y` of B×2×T and `ref` of B×2.
 - **Templates**: Gated DeltaNet layer, the Qwen3-Next group (3 DeltaNet + 1 gated attention with partial RoPE), an mHC layer, and the Recurrent-depth LM (2 prelude, a core looped 4–16 times with gradients through the last 8, 2 coda) and Hybrid DeltaNet LM models.
 - Shortcuts: `GatedDeltaNet` steps through tokens in Python (O(T) iterations; a chunked WY form or the fla kernels are the upgrade); `NGramMemory` has no tokenizer canonicalisation or host offloading. New defaults on Attention, CrossEntropy, MoE and Subgraph change those graphs' hashes once, as in the seventh round.
+
+## Ninth round: nodes filed by family
+
+- Node types used to be filed by the round that added them (`nodes_more`, `nodes_extra`, `nodes_frontier`, chained by imports at the end of each file). They are now one module per family, with the same names in Python, in the code generator and on the canvas. The move changed no shape rule and no generated line: all 207 test graphs kept their hash and their code, apart from the order of the classes in 12 files.
+- Two lists the canvas kept by hand are now part of the parameter's definition: the input dimension it follows (`size_of`) and whether it may be negative (`signed`). The first list had missed every node of the eighth round, so those did not take their size from the node before them.
+- **Nodes 155 → 179**: `KANLinear`, `ECA`, `SpectralConv2d`, `AttentionPool`, `GeM`, `BlurPool`, `RGLRU`, `TokenShift`, `FourierMix`, `FourierFeatures`, `GRN`, `SquaredReLU`, `GaussianNoise`, `Compare`, `Where`, `VectorNorm`, `Gather`, `Roll`, `Flip`, `FlowMatching`, `FSQ`, `Distillation`, `SigmoidContrastive`, `VICReg`. `tests/test_toolbox.py` checks each against its definition.
+- Shortcut: `RGLRU` steps through tokens in Python, like `GatedDeltaNet`.
 
 ## goodnight before a long run
 

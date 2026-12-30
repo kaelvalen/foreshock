@@ -76,10 +76,6 @@ class Analysis:
         }
 
 
-# integer parameters that may be negative (Python-style indexing from the end)
-SIGNED_PARAMS = frozenset({"dim", "start_dim", "end_dim", "dim0", "dim1", "index", "start", "end", "ignore_index", "pad"})
-
-
 class PythonBridge(Protocol):
     """Evaluates PythonModule nodes. Implemented by pynode.SandboxBridge."""
 
@@ -135,7 +131,7 @@ def _check_params(node: ir.Node, t: NodeType, a: Analysis) -> bool:
         if p.kind == "int" and (not isinstance(v, int) or isinstance(v, bool)):
             a.issues.append(Issue("param_type", f"'{k}' must be an integer", node["id"]))
             ok = False
-        elif p.kind == "int" and k not in SIGNED_PARAMS and v < 0:
+        elif p.kind == "int" and not p.signed and v < 0:
             a.issues.append(Issue("param_value", f"'{k}' must be ≥ 0", node["id"]))
             ok = False
         elif p.kind == "float" and not isinstance(v, (int, float)):

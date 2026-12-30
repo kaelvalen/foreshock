@@ -27,7 +27,7 @@ from trainscope.ui.server import make_router as make_scope_router
 from weightsmith.codegen import project as codegen
 from weightsmith.codegen.emit import CodegenError, compile_graph
 from weightsmith.core import diff as ir_diff
-from weightsmith.core import ir, pynode, registry, validate
+from weightsmith.core import ir, nodes, pynode, registry, validate
 
 from .jobs import JobManager, export_hf, export_zip
 from .store import Store
@@ -239,7 +239,7 @@ def create_app(root: Path | None = None, web_dist: Path | None = None, check_hos
 
     @app.get("/api/catalog")
     def catalog():
-        return {"schema": ir.SCHEMA_VERSION, "types": registry.catalog()}
+        return {"schema": ir.SCHEMA_VERSION, "families": nodes.FAMILIES, "types": registry.catalog()}
 
     @app.post("/api/validate")
     def validate_graph(body: GraphBody):

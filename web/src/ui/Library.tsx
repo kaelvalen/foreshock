@@ -2,32 +2,11 @@ import { useMemo, useState } from "react";
 import { appendAfter, below, spliceInto } from "../ir/smart";
 import { keepTyping } from "./keys";
 import { addNode, getBody, insertBlock, insertModelInline } from "../ir/ops";
-import { CATALOG } from "../ir/registry";
+import { CATALOG, FAMILIES } from "../ir/registry";
 import templates from "../ir/templates.json";
 import { useStore } from "../state/store";
 import { viewportCenter } from "./Canvas";
 import { fmtCount } from "./Inspector";
-
-const ORDER = ["io", "layers", "convolution", "pooling", "attention", "sequence", "memory", "embedding", "norm", "activation", "math", "structure", "graph", "audio", "generative", "loss", "custom"];
-const NAMES: Record<string, string> = {
-  io: "Input / output",
-  layers: "Layers",
-  convolution: "Convolution",
-  pooling: "Pooling & resampling",
-  attention: "Attention",
-  sequence: "Sequence",
-  memory: "Memory",
-  embedding: "Embedding & position",
-  norm: "Normalisation",
-  activation: "Activation & regularisation",
-  math: "Math",
-  structure: "Tensor ops",
-  graph: "Graph neural nets",
-  audio: "Audio",
-  generative: "Generative",
-  loss: "Loss",
-  custom: "Custom",
-};
 
 export const NODE_MIME = "application/x-weightsmith-node";
 export const TEMPLATE_MIME = "application/x-weightsmith-template";
@@ -116,19 +95,19 @@ function Group({ title, children, open, onToggle, count }: { title: string; chil
 
 function Item({ label, title, mime, value, onClick, aside }: { label: string; title: string; mime: string; value: string; onClick: () => void; aside?: string }) {
   return (
-    <div
+    <button
       draggable
       onDragStart={(e) => {
         e.dataTransfer.setData(mime, value);
         e.dataTransfer.effectAllowed = "move";
       }}
       onClick={onClick}
-      className="flex cursor-grab items-baseline justify-between gap-2 py-0.5 hover:underline"
+      className="flex !h-auto w-full cursor-grab items-baseline justify-between gap-2 !border-0 !px-0 !py-0.5 text-left hover:underline"
       title={title}
     >
       <span className="truncate">{label}</span>
       {aside && <span className="num shrink-0 text-label text-muted">{aside}</span>}
-    </div>
+    </button>
   );
 }
 
@@ -154,8 +133,8 @@ export function Library() {
   const match = (...s: string[]) => !needle || s.some((x) => x.toLowerCase().includes(needle));
 
   const groups = useMemo(() => {
-    const hits = CATALOG.filter((t) => match(t.type, t.doc, t.category));
-    return ORDER.map((c) => [c, hits.filter((t) => t.category === c)] as const).filter(([, l]) => l.length);
+    const hits = CATALOG.filter((t) => match(t.type, t.doc, FAMILIES[t.category]));
+    return Object.keys(FAMILIES).map((c) => [c, hits.filter((t) => t.category === c)] as const).filter(([, l]) => l.length);
   }, [needle]);
   const blocks = (templates as any[]).filter((t) => t.kind === "block" && match(t.name, t.doc));
   const models = (templates as any[]).filter((t) => t.kind === "model" && match(t.name, t.doc, t.category));
@@ -197,7 +176,7 @@ export function Library() {
           </Group>
         )}
         {groups.map(([cat, list]) => (
-          <Group key={cat} title={NAMES[cat] ?? cat} open={open(cat)} onToggle={() => toggle(cat)} count={list.length}>
+          <Group key={cat} title={FAMILIES[cat]} open={open(cat)} onToggle={() => toggle(cat)} count={list.length}>
             {list.map((t) => (
               <Item key={t.type} label={t.type === "PythonModule" ? "Python module" : t.type} title={t.doc} mime={NODE_MIME} value={t.type} onClick={() => addAtCenter(t.type)} />
             ))}

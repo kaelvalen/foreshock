@@ -10,51 +10,25 @@ import { TYPES, expandDefaults } from "./registry";
 import type { Dim, TensorType } from "./shapes";
 import type { Graph, Node, Position } from "./types";
 
-type Where = "last" | "channel";
-/** Which parameter of a node is "the size of what comes in", per input port. */
-const SIZE_PARAMS: Record<string, Record<string, [string, Where][]>> = {
-  Linear: { in: [["in", "last"]] },
-  MLP: { in: [["dim", "last"]] },
-  GatedMLP: { in: [["dim", "last"]] },
-  MoE: { in: [["dim", "last"]] },
-  LayerNorm: { in: [["dim", "last"]] },
-  RMSNorm: { in: [["dim", "last"]] },
-  Attention: { in: [["dim", "last"]] },
-  CrossAttention: { in: [["dim", "last"]], context: [["context_dim", "last"]] },
-  LinearAttention: { in: [["dim", "last"]] },
-  PositionalEmbedding: { in: [["dim", "last"]] },
-  SinusoidalPositional: { in: [["dim", "last"]] },
-  ClassToken: { in: [["dim", "last"]] },
-  LayerScale: { in: [["dim", "last"]] },
-  DyT: { in: [["dim", "last"]] },
-  AdaLN: { in: [["dim", "last"]], cond: [["cond_dim", "last"]] },
-  Swish: { in: [["dim", "last"]] },
-  VectorQuantizer: { in: [["dim", "last"]] },
-  Mamba: { in: [["dim", "last"]] },
-  LSTM: { in: [["input", "last"]] },
-  GRU: { in: [["input", "last"]] },
-  RNN: { in: [["input", "last"]] },
-  GraphConv: { x: [["in", "last"]] },
-  Conv1d: { in: [["in_channels", "channel"]] },
-  Conv2d: { in: [["in_channels", "channel"]] },
-  Conv3d: { in: [["in_channels", "channel"]] },
-  ConvTranspose2d: { in: [["in_channels", "channel"]] },
-  PatchEmbed: { in: [["in_channels", "channel"]] },
-  BatchNorm1d: { in: [["features", "channel"]] },
-  BatchNorm2d: { in: [["features", "channel"]] },
-  BatchNorm3d: { in: [["features", "channel"]] },
-  GroupNorm: { in: [["channels", "channel"]] },
-  InstanceNorm2d: { in: [["features", "channel"]] },
-  SqueezeExcite: { in: [["channels", "channel"]] },
-  PReLU: { in: [["channels", "channel"]] },
-};
+/** Parameters that must equal a dimension of an input: [parameter, port, dimension], from `size_of` in the catalogue. */
+function sizeParams(type: string): [string, string, number][] {
+  return Object.entries(TYPES[type]?.params ?? {}).flatMap(([param, p]) => {
+    const m = p.size_of?.match(/^(\w+)\[(-?\d+)\]$/);
+    return m ? [[param, m[1], Number(m[2])] as [string, string, number]] : [];
+  });
+}
 
 /** Parameters that should follow the input size when a node is first created (keeps a chain consistent). */
-const FOLLOW_ON_CREATE: Record<string, string[]> = { Linear: ["out"], Conv1d: ["out_channels"], Conv2d: ["out_channels"], Conv3d: ["out_channels"] };
+const FOLLOW_ON_CREATE: Record<string, string> = {
+  Linear: "out", BitLinear: "out", KANLinear: "out", Conv1d: "out_channels", Conv2d: "out_channels", Conv3d: "out_channels", SpectralConv2d: "out_channels",
+  GraphConv: "out", GAT: "out", GIN: "out",
+};
 
-function sizeOf(t: TensorType | undefined, where: Where): number | null {
-  if (!t) return null;
-  const d: Dim | undefined = where === "last" ? t.shape[t.shape.length - 1] : t.shape[1];
+/** Types whose heads split dim evenly unless head_dim is set. */
+const HEADS_DIVIDE_DIM = new Set(["Attention", "CrossAttention", "LinearAttention", "WindowAttention", "DiffAttention", "GatedDeltaNet", "AttentionPool"]);
+
+function sizeOf(t: TensorType | undefined, dim: number): number | null {
+  const d: Dim | undefined = t?.shape.at(dim);
   return typeof d === "number" ? d : null;
 }
 
@@ -74,21 +48,19 @@ function largestDivisor(n: number, atMost: number): number {
  */
 export function autoSize(g: Graph, scope: string, id: string, fresh = false): [Graph, string[]] {
   const n = getBody(g, scope).nodes.find((x) => x.id === id);
-  const spec = n && SIZE_PARAMS[n.type];
-  if (!n || !spec) return [g, []];
+  const spec = n ? sizeParams(n.type) : [];
+  if (!n || !spec.length) return [g, []];
   const a = scopeAnalysis(g, scope);
   const p = expandDefaults(n.type, (n.params ?? {}) as Record<string, unknown>) as Record<string, any>;
   const changes: [string, unknown][] = [];
-  for (const [port, params] of Object.entries(spec)) {
-    const t = a.ports[`${id}.${port}`];
-    for (const [param, where] of params) {
-      const size = sizeOf(t, where);
-      if (size !== null && p[param] !== size) changes.push([param, size]);
-    }
+  for (const [param, port, dim] of spec) {
+    const size = sizeOf(a.ports[`${id}.${port}`], dim);
+    if (size !== null && p[param] !== size) changes.push([param, size]);
   }
   if (fresh) {
-    const base = changes.find(([k]) => k === spec.in?.[0]?.[0] || k === spec.x?.[0]?.[0])?.[1];
-    for (const k of FOLLOW_ON_CREATE[n.type] ?? []) if (typeof base === "number" && p[k] !== base) changes.push([k, base]);
+    const base = changes.find(([k]) => k === spec[0][0])?.[1];
+    const k = FOLLOW_ON_CREATE[n.type];
+    if (k && typeof base === "number" && p[k] !== base) changes.push([k, base]);
   }
   if (!changes.length) return [g, []];
   const notes = changes.map(([k, v]) => `${k} = ${v}`);
@@ -97,9 +69,9 @@ export function autoSize(g: Graph, scope: string, id: string, fresh = false): [G
     const params = { ...(m.params ?? {}) } as Record<string, any>;
     for (const [k, v] of changes) params[k] = v;
     // keep dependent parameters valid
-    if (m.type === "Attention" || m.type === "CrossAttention" || m.type === "LinearAttention") {
+    if (HEADS_DIVIDE_DIM.has(m.type)) {
       const heads = params.heads ?? p.heads ?? 8;
-      if (!(m.type === "Attention" && (params.head_dim ?? p.head_dim)) && params.dim % heads) params.heads = largestDivisor(params.dim, heads);
+      if (!(params.head_dim ?? p.head_dim) && params.dim % heads) params.heads = largestDivisor(params.dim, heads);
       const curHeads = params.heads ?? heads;
       const kv = params.kv_heads;
       if (kv && curHeads % kv) params.kv_heads = largestDivisor(curHeads, kv);
@@ -209,7 +181,7 @@ export function healShapes(g: Graph, scope: string): [Graph, string[]] {
   for (let i = 0; i < 64; i++) {
     const a = scopeAnalysis(next, scope);
     const body = getBody(next, scope);
-    const issue = a.issues.find((x) => x.code === "shape" && x.node && !tried.has(x.node) && SIZE_PARAMS[body.nodes.find((n) => n.id === x.node)?.type ?? ""]);
+    const issue = a.issues.find((x) => x.code === "shape" && x.node && !tried.has(x.node) && sizeParams(body.nodes.find((n) => n.id === x.node)?.type ?? "").length);
     if (!issue) break;
     tried.add(issue.node!);
     const [g2, ns] = autoSize(next, scope, issue.node!);
@@ -240,7 +212,7 @@ export function fixesFor(issue: Issue, g: Graph, scope: string): Fix[] {
   const body = getBody(g, scope);
   const n = issue.node ? body.nodes.find((x) => x.id === issue.node) : undefined;
   const fixes: Fix[] = [];
-  if ((issue.code === "shape" || issue.code === "param_missing") && n && SIZE_PARAMS[n.type]) {
+  if ((issue.code === "shape" || issue.code === "param_missing") && n && sizeParams(n.type).length) {
     const [, notes] = autoSize(g, scope, n.id);
     if (notes.length) fixes.push({ label: `Set ${notes.join(", ")}`, apply: (gr) => autoSize(gr, scope, n.id)[0] });
   }
