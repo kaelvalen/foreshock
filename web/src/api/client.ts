@@ -23,6 +23,14 @@ export interface RunRecord {
   children?: string[];
 }
 
+/** What broke first before one failure (runtime/diagnose.py). */
+export interface Finding {
+  failure: number;
+  step: number;
+  nodes: string[];
+  text: string;
+}
+
 export interface RunEvent {
   seq: number;
   ts: number;
@@ -151,6 +159,7 @@ export const api = {
   stopGoodnight: () => req<any>("DELETE", "/api/goodnight"),
   sweep: (body: { graph: Graph; data: any; train: any; init?: any; project?: string; variant?: string; name?: string; grid: Record<string, any[]> }) =>
     req<RunRecord[]>("POST", "/api/sweep", body),
+  diagnosis: (id: string) => req<Finding[]>("GET", `/api/runs/${id}/diagnosis`),
   events: (id: string, since = 0) => req<RunEvent[]>("GET", `/api/runs/${id}/events?since=${since}`),
   control: (id: string, cmd: string) => req<RunRecord>("POST", `/api/runs/${id}/control`, { cmd }),
   ablate: (id: string, nodes: string[], adapt: { node: string; index: number }[] = []) =>

@@ -243,6 +243,14 @@ showing both side by side was confusing).
 - **Nodes 155 → 179**: `KANLinear`, `ECA`, `SpectralConv2d`, `AttentionPool`, `GeM`, `BlurPool`, `RGLRU`, `TokenShift`, `FourierMix`, `FourierFeatures`, `GRN`, `SquaredReLU`, `GaussianNoise`, `Compare`, `Where`, `VectorNorm`, `Gather`, `Roll`, `Flip`, `FlowMatching`, `FSQ`, `Distillation`, `SigmoidContrastive`, `VICReg`. `tests/test_toolbox.py` checks each against its definition.
 - Shortcut: `RGLRU` steps through tokens in Python, like `GatedDeltaNet`.
 
+## Which node broke first
+
+- Until 0.1.0 the node to blame was the one whose layer first crossed 3σ in the recorded gradients. Layer metrics are recorded every 10 steps, and a failure reaches every layer within one, so the answer was mostly noise. `scripts/bench_diagnosis.py` measures it: it breaks one node on purpose in small models (an MLP, a residual MLP, a CNN, a transformer) and compares the node named with the node broken.
+- trainscope now keeps the norm of every weight and of what enters and leaves every layer for the last 64 steps, on the device, and writes them out when the loss spikes or stops being finite. Within a step, weights come before activations and activations in call order, so the first value to leave its own range is the cause of the others. Nodes without a module (GELU, Add) are found through the graph: a layer was handed a bad value that no layer before it produced.
+- **Measured** on 224 runs with a seed not used while writing the rule (`--seed 2 --runs 224`): 192 runs had a fault, the loss failed in 152 of them, and the diagnosis was right in 145 (95%). The old rule was right in 14. The faults: a layer's weights scaled 10–100×, its learning rate or everyone's raised 100×, its output scaled or given one NaN, one batch scaled. Where the loss never failed, nothing is reported.
+- What it gets wrong: with two nodes without a module in a row it names the nearer one first and lists the other; a small early jump inside the 64 steps can be taken for the cause.
+- **Cost** on GPT-2 small (batch 4×256, bf16, RTX 5060 Laptop): 109 → 114 ms per step, 4%. Three separate operations per activation cost 13%, one norm in a single kernel 7%; leaving gradients out, which had decided none of 150 cases, brought the rest.
+
 ## goodnight before a long run
 
 - goodnight is a dependency pinned to a commit of its repository, not a workspace member like trainscope: Weightsmith only runs its command and reads its JSON report. PyPI's 0.1.0 can name uninitialised memory as the origin of a NaN; go back to PyPI at its next release.
@@ -271,5 +279,5 @@ has imported torch; on a busy machine that import alone could use it up.
 ## Left out on purpose / next
 
 - Fused CUDA kernels (Mamba, MoE grouped GEMM, Gated DeltaNet). Sparse attention that only pays off with kernels (NSA, DeepSeek-V4's compressed attention) is left out for the same reason.
-- Outside the importer's scope: a separate `head_dim` in the Qwen3/Gemma style, sliding windows (the node exists, the importer does not use it), vision towers, ResNet/ViT weights (torchvision/timm).
+- Outside the importer's scope: sliding windows (the node exists, the importer does not use it), vision towers, ResNet/ViT weights (torchvision/timm).
 - No multi-window sync or Tauri package.

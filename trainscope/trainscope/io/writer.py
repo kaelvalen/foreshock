@@ -412,6 +412,10 @@ class DiskWriter:
     # Resume support
     # --------------------------------------------------------------------- #
     @property
+    def run_path(self) -> Path:
+        return self._run_path
+
+    @property
     def last_step(self) -> int | None:
         """Highest step written so far, including rows loaded on resume."""
         return self._last_step

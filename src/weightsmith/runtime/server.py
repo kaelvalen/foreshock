@@ -582,6 +582,14 @@ def create_app(root: Path | None = None, web_dist: Path | None = None, check_hos
         d = store.run_dir(rid) / "scope"
         return d if d.is_dir() else None
 
+    @app.get("/api/runs/{rid}/diagnosis")
+    def run_diagnosis(rid: str):
+        """What broke first, once per recorded failure (diagnose.py)."""
+        from .diagnose import diagnose
+
+        _run_or_404(rid)
+        return diagnose(store.run_dir(rid))
+
     def scope_runs() -> list[tuple[str, Path]]:
         found = ((r["id"], scope_of(r["id"])) for r in reversed(store.list_runs()))  # oldest first
         return [(rid, d) for rid, d in found if d is not None]

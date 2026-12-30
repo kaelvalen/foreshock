@@ -13,6 +13,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **UI rebuilt on Weightsmith's web package** (TypeScript, the same views as Weightsmith's Diagnose tab). One run is shown at a time with a run picker; the runs index becomes a "why did it blow up" side panel (divergence step, shared config traits, clusters, nearest stable run). The heatmap metric is selectable.
 
 ### Added
+- A flight recorder: the size of every weight and layer activation for the last 64 steps, kept on the device and written to `flight/<step>.json` at a spike or the first non-finite loss. `trainscope.core.flight.what_broke_first` reads one and names the layer that jumped first. It adds 4% to a GPT-2 small step on an RTX 5060 Laptop (batch 4×256). Not recorded for sharded models or remote storage.
 - `TrainScope(..., model_config=...)` records the run's own configuration in `meta.json`, which run comparison and clustering diff; the default is unchanged.
 - `weightsmith` config preset (`minimal` without the attention/MLP activation filter).
 - `DiskWriter.last_step`.

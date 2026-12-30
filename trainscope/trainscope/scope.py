@@ -17,6 +17,7 @@ from trainscope.core.detectors.addressor_concentration import (
     AddressorConcentrationDriftDetector,
 )
 from trainscope.core.detectors.expert_utilization import ExpertUtilizationDriftDetector
+from trainscope.core.flight import FlightRecorder
 from trainscope.core.metrics import (
     _activation_metrics_from_stats,
     _activation_stats,
@@ -134,6 +135,7 @@ class TrainScope:
         self._sharded_device = next(
             (p.to_local().device for p in model.parameters() if _is_sharded(p)), None
         )
+        self._flight: FlightRecorder | None = None
 
     @property
     def writer(self) -> DiskWriter | RemoteWriter:
@@ -207,6 +209,13 @@ class TrainScope:
             self._hooks.append(h_fwd)
 
         self._attach_moe_hooks()
+        # shortcut: local, unsharded runs only; sharded norms would need a collective every step
+        if self._sharded_device is None and isinstance(self._writer, DiskWriter):
+            if not self._config.resume:
+                for old in (self._writer.run_path / "flight").glob("*.json"):
+                    old.unlink()
+            self._flight = FlightRecorder(self._model)
+            self._hooks.extend(self._flight.hooks)
 
         logger.info("TrainScope attached to %s", self._model.__class__.__name__)
         return self
@@ -429,6 +438,11 @@ class TrainScope:
         else:
             score = self._detector.update(loss_f)
         is_spike = score is not None
+
+        if self._flight is not None and isinstance(self._writer, DiskWriter):
+            self._flight.step(step_idx, loss_f)
+            if self._flight.due(step_idx, loss_f, is_spike):
+                self._flight.write(self._writer.run_path / "flight", step_idx)
 
         # Persist per-block expert utilization (routing shares) for the UI.
         for block_name, shares in moe_shares.items():

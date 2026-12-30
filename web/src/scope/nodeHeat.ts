@@ -1,5 +1,5 @@
-// From layer metrics to graph nodes: how anomalous each node got, and which node's layer went
-// first before the spike. Frozen layers (gradient always 0) are recorded but never blamed.
+// From layer metrics to graph nodes: how far each node's layers left their normal range. Frozen
+// layers (gradient always 0) are recorded but left out.
 import { nodeFor } from "./nodeMap";
 import type { LayerMatrix } from "./types";
 
@@ -50,19 +50,4 @@ export function nodeHeat(matrix: LayerMatrix, moduleMap: Record<string, string>)
   const out: Record<string, number> = {};
   for (const [node, d] of Object.entries(drift)) out[node] = d.peak_z;
   return out;
-}
-
-/** The node whose trainable layer first crossed 3σ at or before the end of the spike window. */
-export function spikeSourceNode(matrix: LayerMatrix, moduleMap: Record<string, string>, window: { from: number; to: number } | null): string | null {
-  if (!window) return null;
-  const starts = matrix.bucket_starts ?? [];
-  let best: { step: number; node: string } | null = null;
-  matrix.layers.forEach((layer, i) => {
-    const node = nodeFor(layer, moduleMap);
-    if (!node || !trainable(matrix.values[i])) return;
-    const b = matrix.z[i].findIndex((z) => z != null && z >= THRESHOLD);
-    if (b < 0 || starts[b] > window.to) return;
-    if (!best || starts[b] < best.step) best = { step: starts[b], node };
-  });
-  return best ? (best as { node: string }).node : null;
 }

@@ -43,13 +43,11 @@ await page.mouse.click(hb.x + 140, hb.y + 8);
 await page.waitForTimeout(500);
 check(await page.locator(`[data-testid=node-heat] [data-node="${firstNode}"][aria-current=true]`).count() === 1, `a heatmap row selects its node (${firstNode})`);
 check(await page.getByText("Layer metrics").count() > 0, "Diagnose shows the selected node's layer metrics");
-check(await page.locator("[data-testid=node-heat] [data-source]").count() === 1, "Diagnose names one node as the spike source");
 await page.locator("button", { hasText: /^paint canvas$/ }).click();
 await page.locator("button", { hasText: /^Show on canvas$/ }).click();
 await page.waitForTimeout(800);
 check(await page.locator(`.react-flow__node[data-id="${firstNode}"].selected`).count() === 1, "Show on canvas opens Model with the node selected");
 check(await page.locator("[data-paint]").count() > 0, "painting marks nodes on the canvas");
-check(await page.locator("[data-spike-source]").count() === 1, "exactly one node is marked as the spike source");
 await stage(page, "Diagnose");
 
 await page.locator("[data-testid=diagnose] button", { hasText: /^Spikes$/ }).click();
@@ -90,5 +88,37 @@ await page.waitForTimeout(2500);
 check(await page.getByText("Why did it blow up").count() > 0, "Compare explains the blow-up");
 check((await page.locator("[data-counterexample]").getAttribute("data-counterexample")) === stable.id, "the stable run is the spiky run's counterexample");
 check(await page.locator(`[data-no-recording="${plain.id}"]`).count() === 1, "a run without a recording is listed, not an error");
+// a node that breaks on purpose at the 60th batch is the one Diagnose names
+const broken = structuredClone(graph);
+broken.nodes.splice(2, 0, { id: "mid", type: "PythonModule", params: { class_name: "Breaks", code: `
+class Breaks(nn.Module):
+    def __init__(self):
+        super().__init__()
+        self.calls = 0
+    def forward(self, x):
+        self.calls += self.training
+        return x * 1000 if self.calls >= 60 else x
+    @staticmethod
+    def infer_shape(inputs):
+        return {"out": inputs["x"]}
+` } });
+broken.edges = [["x.out", "fc1.in"], ["fc1.out", "mid.x"], ["mid.out", "act.in"], ["act.out", "fc2.in"], ["fc2.out", "loss.logits"]];
+const steady = { ...train, optimizer: { name: "adamw", lr: 0.01 }, grad_clip: 1 };
+await api("/api/projects/e2e-broken", { method: "PUT", headers: { "content-type": "application/json" }, body: JSON.stringify({
+  name: "e2e broken", active: "main", variants: { main: { graph: broken, parent: null, created: Date.now() } }, job: { data, train: steady } }) });
+await page.goto(page.url().replace(/\?.*/, "?project=e2e-broken"));
+await page.locator(".react-flow__node[data-id=mid]").waitFor(); // until then Run would train the project shown before
+await page.keyboard.press("Control+Enter");
+for (let i = 0; i < 90 && !(await page.getByText(/^completed$/).count()); i++) await page.waitForTimeout(500);
+await stage(page, "Diagnose");
+await page.locator("[data-testid=finding]").waitFor({ timeout: 8000 }).catch(() => {});
+check(await page.locator("[data-testid=finding]", { hasText: "mid broke first" }).count() === 1, "Diagnose says which node broke first");
+check(await page.locator("[data-testid=node-heat] [data-source=true]").count() <= 1, "at most one node is marked in the list");
+if (process.env.WS_SHOT) await page.screenshot({ path: process.env.WS_SHOT });
+await page.locator("[data-testid=finding] button").click();
+await page.waitForTimeout(800);
+check(await page.locator(`.react-flow__node[data-id="mid"].selected`).count() === 1, "its button opens the canvas with the node selected");
+check(await page.locator("[data-spike-source]").count() === 1, "exactly one node is marked on the canvas");
+
 check(errors.length === 0, `no page errors (${errors.join(" | ")})`);
 await browser.close();

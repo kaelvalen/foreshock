@@ -1,8 +1,8 @@
 import { lazy, Suspense, useEffect, useMemo, useState } from "react";
 import { keepTyping, shortcut } from "./keys";
-import { RunRecord, api, daemonBase } from "../api/client";
+import { Finding, RunRecord, api, daemonBase } from "../api/client";
 import { Diagnose } from "../scope/Diagnose";
-import { layersByNode, nodeDrift, spikeSourceNode } from "../scope/nodeHeat";
+import { layersByNode, nodeDrift } from "../scope/nodeHeat";
 import { nodeFor } from "../scope/nodeMap";
 import { groupSpikes, spikeBands } from "../scope/spikeCluster";
 import { scopeMulti } from "../scope/api";
@@ -521,18 +521,36 @@ function DiagnoseTab() {
   const setDiag = useStore((s) => s.setDiag);
   const status = runs.find((r) => r.id === activeRun)?.status ?? "";
   const [moduleMap, setModuleMap] = useState<Record<string, string>>({});
-  const [last, setLast] = useState<{ m: LayerMatrix; spike: { from: number; to: number } | null } | null>(null);
+  const [last, setLast] = useState<LayerMatrix | null>(null);
+  const [findings, setFindings] = useState<Finding[]>([]);
   useEffect(() => {
     // the matrix and the module map arrive in either order
     if (last) {
-      const drift = nodeDrift(last.m, moduleMap);
+      const drift = nodeDrift(last, moduleMap);
       const heat: Record<string, number> = {};
       for (const [node, d] of Object.entries(drift)) heat[node] = d.peak_z;
-      setDiag({ heat, drift, source: spikeSourceNode(last.m, moduleMap, last.spike), layers: layersByNode(last.m.layers, moduleMap) });
+      setDiag({ heat, drift, layers: layersByNode(last.layers, moduleMap) });
     }
   }, [last, moduleMap, setDiag]);
+  // asked again whenever a live run's matrix moves on, and once more when the run ends
+  useEffect(() => {
+    if (!activeRun) return;
+    let alive = true;
+    api
+      .diagnosis(activeRun)
+      .then((f) => {
+        if (!alive) return;
+        setFindings(f);
+        setDiag({ source: f[0]?.nodes[0] ?? null });
+      })
+      .catch(() => {});
+    return () => {
+      alive = false;
+    };
+  }, [activeRun, last, status, setDiag]);
   useEffect(() => {
     setModuleMap({});
+    setFindings([]);
     setLast(null);
     setDiag({ run: activeRun, heat: {}, drift: {}, source: null, layers: {} });
     if (!activeRun) return;
@@ -553,21 +571,43 @@ function DiagnoseTab() {
     if (st.scope) st.setScope("");
     st.select([node]);
   };
-  // keyed by run so switching runs starts from a clean view
   return (
-    <Diagnose
-      key={activeRun ?? "none"}
-      base={`${daemonBase()}/api/scope`}
-      run={activeRun}
-      live={LIVE.includes(status)}
-      onSelectLayer={selectLayer}
-      link={{
-        paint,
-        setPaint: (on) => setDiag({ paint: on }),
-        onMatrix: (m, spike) => setLast({ m, spike }),
-      }}
-    />
+    <div className="flex h-full min-h-0 flex-col">
+      {findings.length > 0 && (
+        <section className="shrink-0 border-b border-line px-4 py-3" data-testid="finding">
+          <p className="m-0 max-w-[80ch] text-body">{findings[0].text}</p>
+          <p className="m-0 mt-1 text-small text-muted">
+            The loss failed at step {findings[0].failure}
+            {findings.length > 1 && `, and ${findings.length - 1} more time${findings.length > 2 ? "s" : ""} after that`}.
+            {findings[0].nodes[0] && (
+              <button className="link ml-3" onClick={() => showOnCanvas(findings[0].nodes[0])}>
+                Show {findings[0].nodes[0]} on the canvas
+              </button>
+            )}
+          </p>
+        </section>
+      )}
+      <div className="min-h-0 flex-1">
+        {/* keyed by run so switching runs starts from a clean view */}
+        <Diagnose
+          key={activeRun ?? "none"}
+          base={`${daemonBase()}/api/scope`}
+          run={activeRun}
+          live={LIVE.includes(status)}
+          onSelectLayer={selectLayer}
+          link={{ paint, setPaint: (on) => setDiag({ paint: on }), onMatrix: setLast }}
+        />
+      </div>
+    </div>
   );
+}
+
+function showOnCanvas(node: string) {
+  const st = useStore.getState();
+  if (st.scope) st.setScope("");
+  st.select([node]);
+  st.setView("model");
+  setTimeout(() => window.dispatchEvent(new CustomEvent("ws:focus", { detail: node })), 50);
 }
 
 /** Runs stage: every run of the project on top; the selected run's curves, log, or the comparison below. */
@@ -637,7 +677,7 @@ function NodeHeatPanel() {
   return (
     <aside className="flex min-h-0 flex-col border-l border-line">
       <div className="flex items-center justify-between px-4 pt-2">
-        <span className="text-label text-muted">nodes · peak z / 3σ step</span>
+        <span className="text-label text-muted">peak z, first step past 3σ</span>
         <button className="link text-label" onClick={show}>
           Show on canvas
         </button>
@@ -665,14 +705,14 @@ function NodeHeatPanel() {
               >
                 <span className="num truncate">
                   {id}
-                  {source && <span className="text-label"> · first to drift</span>}
+                  {source && <span className="text-label"> broke first</span>}
                 </span>
                 <span className="h-1.5 bg-line">
                   <span className="block h-full" style={{ width: `${Math.min(100, (z / 6) * 100)}%`, background: "var(--error)" }} />
                 </span>
                 <span className="num whitespace-nowrap text-right text-label text-muted">
                   {fmtZ(z)}
-                  {step != null ? ` · @${step}` : ""}
+                  {step != null ? ` at ${step}` : ""}
                 </span>
               </button>
             </li>

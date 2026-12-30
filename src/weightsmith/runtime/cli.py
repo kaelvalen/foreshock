@@ -5,6 +5,7 @@
     weightsmith compile graph.json -o out/    model.py, train.py, data.py, config.yaml
     weightsmith train job.json                train through the experiment store, stream metrics
     weightsmith runs                          list runs
+    weightsmith why <run id>                  which node broke first in a run that failed
     weightsmith diff a.json b.json
     weightsmith export <run id> [--merge]
     weightsmith export-onnx <run|graph.json> -o model.onnx
@@ -134,6 +135,22 @@ def cmd_runs(args) -> int:
         s = r["summary"]
         last = s.get("last", {})
         print(f"{r['id']}  {r['status']:11} {str(r.get('name') or '')[:32]:32} step {last.get('step', '-'):>6}  loss {last.get('loss', float('nan')):.4f}  val {s.get('best_val_loss', float('nan')):.4f}")
+    return 0
+
+
+def cmd_why(args) -> int:
+    from .diagnose import diagnose
+    from .store import Store
+
+    store = Store(Path(args.workspace) if args.workspace else None)
+    if store.get_run(args.run) is None:
+        print(f"no run {args.run}", file=sys.stderr)
+        return 1
+    found = diagnose(store.run_dir(args.run))
+    for d in found:
+        print(f"failure at step {d['failure']}: {d['text']}")
+    if not found:
+        print("no failure recorded: the loss neither spiked nor became NaN, or the run has no diagnostics")
     return 0
 
 
@@ -319,6 +336,10 @@ def main(argv: list[str] | None = None) -> int:
     p = sub.add_parser("runs")
     p.add_argument("--project")
     p.set_defaults(fn=cmd_runs)
+
+    p = sub.add_parser("why", help="which node broke first in a run that failed")
+    p.add_argument("run")
+    p.set_defaults(fn=cmd_why)
 
     p = sub.add_parser("diff")
     p.add_argument("a")

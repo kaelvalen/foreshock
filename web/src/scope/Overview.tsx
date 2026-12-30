@@ -64,8 +64,8 @@ const METRICS = [
 export interface CanvasLink {
   paint: boolean;
   setPaint: (on: boolean) => void;
-  /** the matrix behind the heatmap and the first spike window, to paint graph nodes */
-  onMatrix: (m: LayerMatrix, spike: { from: number; to: number } | null) => void;
+  /** the matrix behind the heatmap, to paint graph nodes */
+  onMatrix: (m: LayerMatrix) => void;
 }
 
 export function Overview({ base, run, data, live, onSelectLayer, highlight, link }: { base: string; run: string; data: ScopeRun & { events: SpikeEvent[] }; live: boolean; onSelectLayer?: (layer: string) => void; highlight?: string | null; link?: CanvasLink }) {
@@ -73,11 +73,10 @@ export function Overview({ base, run, data, live, onSelectLayer, highlight, link
   const [signals, setSignals] = useState<Record<string, any> | null>(null);
   const [metric, setMetric] = useState("grad_l2_norm");
   const matrix = useMatrix(base, run, global.length, metric);
-  const firstWindow = events[0] ? { from: events[0].startStep, to: events[0].endStep } : null;
   useEffect(() => {
-    if (matrix && link) link.onMatrix(matrix, firstWindow);
+    if (matrix && link) link.onMatrix(matrix);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [matrix, firstWindow?.from, firstWindow?.to]);
+  }, [matrix]);
   useEffect(() => {
     let alive = true;
     scopeApi(base, run)

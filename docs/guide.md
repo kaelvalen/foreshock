@@ -31,6 +31,22 @@ opens Diagnose), pause/stop.
 - **disabled** in the inspector takes a node out for an ablation: its input passes through unchanged.
 - In the **Code** view, clicking a line selects its node.
 
+## Sweeps and seeds
+
+**Train → Sweep** takes one line per parameter, `path: values`, and runs every combination:
+
+```
+train.optimizer.lr: 1e-3, 3e-4
+node.blocks.repeat: 2, 4
+node.fc1.out,node.fc2.in: 64, 128
+```
+
+Linked paths, as on the last line, change together. **seeds per setup** repeats each combination, counting up from the
+project's seed. **Compare** then shows one line per setup, the mean over its seeds with the range shaded, and for each
+setup the difference from the first with a 95% interval (Welch's t-test, widened when several setups share the
+baseline). A difference inside its interval reads "no clear difference". Runs from before can be ticked together too:
+they group whenever only the seed differs.
+
 ## Before a long run (goodnight)
 
 **Train → Before a long run → check** runs the job's real `train.py` under
@@ -46,9 +62,12 @@ activation statistics, loss spikes and the signals that crossed their threshold 
 (`runs/<id>/scope/`). The **Diagnose** stage shows the active run: loss and grad norm, a layer ×
 step heatmap, spikes, per-layer charts, MoE routing, weight drift.
 
+- When the loss spiked or became NaN, the first line says which node broke first, at which step and what happened to it:
+  its weights, its output, the batch, or every layer at once when the learning rate is too high. `weightsmith why <run id>`
+  prints the same.
 - Clicking a heatmap row selects the node that holds that layer; the Inspector shows the node's
-  layer charts. **paint canvas** tints nodes by how far their layers drifted; the node of the
-  trained layer that crossed 3σ first before the first spike gets a red outline.
+  layer charts. **paint canvas** tints nodes by how far their layers drifted; the node that
+  broke first gets a red outline.
 - **Runs** shows each run's health (stable / spiked / diverged) and its first spike step.
   **Compare** answers "why did it blow up" for the ticked runs: the step where the curves part,
   the setting the runs that blew up share, the nearest stable run and the fields that separate it.
@@ -65,6 +84,7 @@ uv run weightsmith validate examples/mlp_lora.json
 uv run weightsmith compile examples/mnist_mlp.job.json -o out/   # model.py, train.py, data.py, config.yaml
 uv run weightsmith train examples/mnist_mlp.job.json --set optimizer.lr=3e-4
 uv run weightsmith runs
+uv run weightsmith why <run id>                                  # which node broke first
 uv run weightsmith diff a.json b.json
 uv run weightsmith export <run id> --merge                       # folds LoRA into the base
 uv run weightsmith export-hf <run id> -o tuned/                  # loads with from_pretrained

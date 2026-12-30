@@ -101,7 +101,7 @@ function NodeViewImpl({ data, selected }: NodeProps & { data: NodeData }) {
       data-paint={heat === undefined ? undefined : heat.toFixed(1)}
       data-profile={prof ? prof.share.toFixed(3) : undefined}
       data-spike-source={source || undefined}
-      title={source ? "trainscope: this node's layers crossed 3σ first, before the spike" : undefined}
+      title={source ? "This node broke first in the active run" : undefined}
       style={{
         width: NODE_W,
         background: tint
