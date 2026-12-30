@@ -20,7 +20,7 @@ jobs:
           cache: pip
           cache-dependency-path: trainscope/pyproject.toml
       - run: pip install "./trainscope[dev]"
-      - run: sudo apt-get install -y -qq gdb >/dev/null && pip install -q py-spy
+      - run: sudo apt-get update -qq && sudo apt-get install -y -qq gdb >/dev/null && pip install -q py-spy
       - working-directory: trainscope
         run: |
           end=$((SECONDS + 420)); n=0
