@@ -5,7 +5,7 @@ from __future__ import annotations
 import time
 from typing import Any
 
-from weightsmith.importers import hf
+from foreshock.importers import hf
 
 from .store import Store
 

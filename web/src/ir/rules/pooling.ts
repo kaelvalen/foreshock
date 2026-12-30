@@ -1,4 +1,4 @@
-// Mirror of src/weightsmith/core/nodes/pooling.py.
+// Mirror of src/foreshock/core/nodes/pooling.py.
 
 import { float, need, rank, seq, type Rules } from "./kit";
 import { ShapeError, convOut, dimDiv, dimMul, fmtShape } from "../shapes";

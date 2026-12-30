@@ -248,5 +248,8 @@ def test_low_overhead_profiles_throttle_param_metrics():
     from trainscope.core.profiles import get_profile
 
     assert get_profile("minimal")["param_metrics_every_n_steps"] == 10
-    assert get_profile("weightsmith")["param_metrics_every_n_steps"] == 10
+    assert get_profile("foreshock")["param_metrics_every_n_steps"] == 10
+    assert get_profile("weightsmith") == get_profile(
+        "foreshock"
+    )  # projects saved before the rename
     assert get_profile("debug")["param_metrics_every_n_steps"] == 1

@@ -1,17 +1,17 @@
-"""weightsmith CLI.
+"""foreshock CLI.
 
-    weightsmith serve                         daemon + canvas on http://127.0.0.1:7860
-    weightsmith remote user@gpu-box           the same, with the daemon on another machine over ssh
-    weightsmith validate graph.json
-    weightsmith compile graph.json -o out/    model.py, train.py, data.py, config.yaml
-    weightsmith train job.json                train through the experiment store, stream metrics
-    weightsmith runs                          list runs
-    weightsmith why <run id>                  which node broke first in a run that failed
-    weightsmith diff a.json b.json
-    weightsmith export <run id> [--merge]
-    weightsmith export-onnx <run|graph.json> -o model.onnx
-    weightsmith import Qwen/Qwen2.5-1.5B-Instruct     Hugging Face model → project + weights
-    weightsmith doctor [--json]               check Python, PyTorch/GPU, extras, workspace
+    foreshock serve                         daemon + canvas on http://127.0.0.1:7860
+    foreshock remote user@gpu-box           the same, with the daemon on another machine over ssh
+    foreshock validate graph.json
+    foreshock compile graph.json -o out/    model.py, train.py, data.py, config.yaml
+    foreshock train job.json                train through the experiment store, stream metrics
+    foreshock runs                          list runs
+    foreshock why <run id>                  which node broke first in a run that failed
+    foreshock diff a.json b.json
+    foreshock export <run id> [--merge]
+    foreshock export-onnx <run|graph.json> -o model.onnx
+    foreshock import Qwen/Qwen2.5-1.5B-Instruct     Hugging Face model → project + weights
+    foreshock doctor [--json]               check Python, PyTorch/GPU, extras, workspace
 """
 
 from __future__ import annotations
@@ -24,12 +24,12 @@ import socket
 import sys
 from pathlib import Path
 
-from weightsmith import __version__
+from foreshock import __version__
 
 
 def _load_job(path: Path) -> dict:
     """A job file, or a bare graph (then data/train take defaults). {"$ref": "x.json"} pulls a graph from a file."""
-    from weightsmith.core import ir
+    from foreshock.core import ir
 
     d = json.loads(path.read_text())
     if "nodes" in d:
@@ -41,7 +41,7 @@ def _load_job(path: Path) -> dict:
 
 
 def cmd_validate(args) -> int:
-    from weightsmith.core import ir, pynode, validate
+    from foreshock.core import ir, pynode, validate
 
     a = validate.analyze(ir.load(args.graph), pynode.default_bridge())
     for i in a.issues:
@@ -55,9 +55,9 @@ def cmd_validate(args) -> int:
 
 
 def cmd_compile(args) -> int:
-    from weightsmith.codegen.emit import CodegenError
-    from weightsmith.codegen.project import write_run
-    from weightsmith.core import pynode
+    from foreshock.codegen.emit import CodegenError
+    from foreshock.codegen.project import write_run
+    from foreshock.core import pynode
 
     job = _load_job(Path(args.graph))
     try:
@@ -75,7 +75,7 @@ def _fmt_metric(ev: dict) -> str:
 
 
 def cmd_train(args) -> int:
-    from weightsmith.core import pynode
+    from foreshock.core import pynode
 
     from .jobs import JobManager
     from .store import Store
@@ -160,7 +160,7 @@ def cmd_why(args) -> int:
 
 
 def cmd_diff(args) -> int:
-    from weightsmith.core import diff, ir
+    from foreshock.core import diff, ir
 
     d = diff.diff(ir.load(args.a), ir.load(args.b))
     if d["same"]:
@@ -178,7 +178,7 @@ def cmd_export(args) -> int:
     if store.get_run(args.run) is None:
         print(f"no run {args.run}", file=sys.stderr)
         return 1
-    dest = Path(args.out or f"weightsmith-{args.run}.zip").resolve()
+    dest = Path(args.out or f"foreshock-{args.run}.zip").resolve()
     print(export_zip(store, args.run, dest, merge=args.merge))
     return 0
 
@@ -285,7 +285,7 @@ def cmd_serve(args) -> int:
     app = create_app(Path(args.workspace) if args.workspace else None, check_host=True)
     root = app.state.store.root
     if not app.state.store.claim():
-        print(f"another weightsmith process already uses {root}; stop it first, or set WEIGHTSMITH_HOME to another directory", file=sys.stderr)
+        print(f"another foreshock process already uses {root}; stop it first, or set FORESHOCK_HOME to another directory", file=sys.stderr)
         return 1
     if args.socket:
         # bound here, not by uvicorn, which would let every user of the machine connect (mode 0666)
@@ -298,10 +298,10 @@ def cmd_serve(args) -> int:
             sock.bind(args.socket)
         finally:
             os.umask(old)
-        print(f"weightsmith daemon on {args.socket}  (workspace {root})")
+        print(f"foreshock daemon on {args.socket}  (workspace {root})")
         uvicorn.Server(uvicorn.Config(app, log_level="warning")).run(sockets=[sock])
         return 0
-    print(f"weightsmith daemon on http://{args.host}:{args.port}  (workspace {root})")
+    print(f"foreshock daemon on http://{args.host}:{args.port}  (workspace {root})")
     uvicorn.run(app, host=args.host, port=args.port, log_level="warning")
     return 0
 
@@ -318,9 +318,9 @@ def cmd_remote(args) -> int:
 
 
 def main(argv: list[str] | None = None) -> int:
-    ap = argparse.ArgumentParser(prog="weightsmith", description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap = argparse.ArgumentParser(prog="foreshock", description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--version", action="version", version=__version__)
-    ap.add_argument("--workspace", help="experiment store (default ~/.weightsmith or $WEIGHTSMITH_HOME)")
+    ap.add_argument("--workspace", help="experiment store (default ~/.foreshock or $FORESHOCK_HOME)")
     sub = ap.add_subparsers(dest="cmd", required=True)
 
     p = sub.add_parser("serve")
@@ -332,7 +332,7 @@ def main(argv: list[str] | None = None) -> int:
     p = sub.add_parser("remote", help="run the daemon on another machine over ssh")
     p.add_argument("host", help="as ssh takes it: user@machine, or a name from ~/.ssh/config")
     p.add_argument("--local-port", type=int, default=7870, help="the first port to try here")
-    p.add_argument("--package", help="what uv installs there when weightsmith is missing (default: this version)")
+    p.add_argument("--package", help="what uv installs there when foreshock is missing (default: this version)")
     p.add_argument("--no-open", action="store_true", help="do not open the browser")
     p.add_argument("--stop", action="store_true", help="stop the daemon there, and its run")
     p.set_defaults(fn=cmd_remote)

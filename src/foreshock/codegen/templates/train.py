@@ -3,8 +3,8 @@
     python train.py                      # train with config.yaml next to this file
     python train.py --resume checkpoints/step_500.pt
 
-Copied verbatim into every run folder by Weightsmith. With --events it also
-speaks the Weightsmith job protocol: JSON events on stdout (lines starting with
+Copied verbatim into every run folder by Foreshock. With --events it also
+speaks the Foreshock job protocol: JSON events on stdout (lines starting with
 "@@ "), control commands (pause/resume/stop/checkpoint) as JSON lines on stdin.
 """
 
@@ -307,7 +307,9 @@ def load_init(model: torch.nn.Module, path: Path) -> None:
 
         sd = load_file(str(path))
         with safe_open(str(path), "pt") as f:
-            for k, v in json.loads((f.metadata() or {}).get("weightsmith_aliases", "{}")).items():
+            meta = f.metadata() or {}
+            # files imported before 0.1.1 carry the project's earlier name
+            for k, v in json.loads(meta.get("foreshock_aliases") or meta.get("weightsmith_aliases") or "{}").items():
                 sd[k] = sd[v]
     else:
         sd = torch.load(path, map_location="cpu", weights_only=True)
@@ -526,7 +528,7 @@ def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--config", default=str(HERE / "config.yaml"))
     ap.add_argument("--resume", default=None, help="checkpoint to continue from")
-    ap.add_argument("--events", action="store_true", help="speak the Weightsmith job protocol")
+    ap.add_argument("--events", action="store_true", help="speak the Foreshock job protocol")
     ap.add_argument("--out", default=str(HERE), help="where checkpoints and weights go")
     args = ap.parse_args(argv)
     EVENTS = args.events

@@ -1,4 +1,4 @@
-// Mirror of src/weightsmith/core/nodes/regularisation.py.
+// Mirror of src/foreshock/core/nodes/regularisation.py.
 
 import { same, sameFloat, type Rules } from "./kit";
 

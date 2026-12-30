@@ -1,4 +1,4 @@
-/* Generated from src/weightsmith/schema/ir.schema.json by `pnpm gen`. Do not edit. */
+/* Generated from src/foreshock/schema/ir.schema.json by `pnpm gen`. Do not edit. */
 
 /**
  * [source node.port, target node.port]. Only dataflow is an edge.
@@ -13,7 +13,7 @@ export type Edge = [PortRef, PortRef];
 export type PortRef = string;
 
 /**
- * Weightsmith graph IR, schema version 1. Framework-independent; the single contract between canvas, backend and runtime.
+ * Foreshock graph IR, schema version 1. Framework-independent; the single contract between canvas, backend and runtime.
  */
 export interface Graph {
   schema: 1;

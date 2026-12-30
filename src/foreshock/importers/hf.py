@@ -1,11 +1,11 @@
-"""Hugging Face → Weightsmith: graph from config.json, weights from safetensors.
+"""Hugging Face → Foreshock: graph from config.json, weights from safetensors.
 
 Supported families (the scope is fixed on purpose; see docs/importers.md):
 llama, mistral, qwen2, qwen3, mixtral, gpt2, bert, mpnet, mamba. Each family maps onto the
 same templates the canvas offers, so an imported model is an ordinary editable graph
 whose parameter names line up with the generated model.py.
 
-    from weightsmith.importers import hf
+    from foreshock.importers import hf
     res = hf.import_model("Qwen/Qwen2.5-1.5B-Instruct", out_dir)   # → graph, weights file, tokenizer
 
 tests/test_importers.py builds tiny random models with transformers, imports them and
@@ -20,8 +20,8 @@ from collections.abc import Callable, Iterator
 from pathlib import Path
 from typing import Any
 
-from weightsmith.core import templates
-from weightsmith.core.templates import Body
+from foreshock.core import templates
+from foreshock.core.templates import Body
 
 FAMILIES = ("llama", "mistral", "qwen2", "qwen3", "mixtral", "gpt2", "bert", "mpnet", "mamba")
 
@@ -319,7 +319,7 @@ MAPPERS = {"llama": _map_decoder, "mistral": _map_decoder, "qwen2": _map_decoder
 
 
 def convert_weights(path: Path, cfg: dict[str, Any], dtype=None) -> dict[str, Any]:
-    """Read every *.safetensors shard lazily and return Weightsmith-named tensors."""
+    """Read every *.safetensors shard lazily and return Foreshock-named tensors."""
     from safetensors import safe_open
 
     files = sorted(path.glob("*.safetensors"))
@@ -360,7 +360,7 @@ def save_weights(state: dict[str, Any], dest: Path) -> Path:
             continue
         seen[ptr] = k
         clean[k] = v.contiguous()
-    save_file(clean, str(dest), metadata={"weightsmith_aliases": json.dumps(aliases)})
+    save_file(clean, str(dest), metadata={"foreshock_aliases": json.dumps(aliases)})
     return dest
 
 
@@ -389,7 +389,7 @@ class _Key(str):
 
 
 def export_names(src: str | Path) -> dict[str, str]:
-    """Weightsmith parameter name → Hugging Face key, by running the import mapper backwards.
+    """Foreshock parameter name → Hugging Face key, by running the import mapper backwards.
 
     The mapper is fed keys instead of tensors, so a family whose weights are copied one to one on
     import (llama, mistral, qwen2, qwen3, bert, mpnet, mamba) maps back exactly. One that transforms them
@@ -423,7 +423,7 @@ def export_names(src: str | Path) -> dict[str, str]:
 
 
 def export_model(state: dict[str, Any], src: str | Path, out_dir: str | Path) -> Path:
-    """Write a Hugging Face checkpoint (model.safetensors + config.json + tokenizer) from Weightsmith weights.
+    """Write a Hugging Face checkpoint (model.safetensors + config.json + tokenizer) from Foreshock weights.
 
     `src` is the model the project was imported from: its config, key names and tokenizer are reused.
     """

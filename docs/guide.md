@@ -1,4 +1,4 @@
-# Using Weightsmith
+# Using Foreshock
 
 Installation and a first run are in the [README](../README.md).
 
@@ -63,7 +63,7 @@ activation statistics, loss spikes and the signals that crossed their threshold 
 step heatmap, spikes, per-layer charts, MoE routing, weight drift.
 
 - When the loss spiked or became NaN, the first line says which node broke first, at which step and what happened to it:
-  its weights, its output, the batch, or every layer at once when the learning rate is too high. `weightsmith why <run id>`
+  its weights, its output, the batch, or every layer at once when the learning rate is too high. `foreshock why <run id>`
   prints the same.
 - Clicking a heatmap row selects the node that holds that layer; the Inspector shows the node's
   layer charts. **paint canvas** tints nodes by how far their layers drifted; the node that
@@ -73,44 +73,44 @@ step heatmap, spikes, per-layer charts, MoE routing, weight drift.
   the setting the runs that blew up share, the nearest stable run and the fields that separate it.
 - Recording is turned off in the job: `"train": {"diagnostics": {"trainscope": false}}`. It is not
   part of the run's identity. Cost and the reasons behind it: [`decisions.md`](decisions.md), "Fifth round".
-- For training outside Weightsmith, `trainscope ui --runs <dir>` opens the same views.
+- For training outside Foreshock, `trainscope ui --runs <dir>` opens the same views.
 
 ## Command line
 
 The CLI takes the same path as the canvas. In a clone, put `uv run` in front; the examples are in the repository. A `.job.json` holds a graph, its data and its training settings.
 
 ```bash
-weightsmith validate examples/mlp_lora.json
-weightsmith compile examples/mnist_mlp.job.json -o out/   # model.py, train.py, data.py, config.yaml
-weightsmith train examples/mnist_mlp.job.json --set optimizer.lr=3e-4
-weightsmith runs
-weightsmith why <run id>                                  # which node broke first
-weightsmith diff a.json b.json
-weightsmith export <run id> --merge                       # folds LoRA into the base
-weightsmith export-hf <run id> -o tuned/                  # loads with from_pretrained
-weightsmith export-onnx <run id> -o model.onnx            # needs the onnx extra: weightsmith-studio[onnx]
-weightsmith doctor                                        # Python, GPU, dependencies, workspace
+foreshock validate examples/mlp_lora.json
+foreshock compile examples/mnist_mlp.job.json -o out/   # model.py, train.py, data.py, config.yaml
+foreshock train examples/mnist_mlp.job.json --set optimizer.lr=3e-4
+foreshock runs
+foreshock why <run id>                                  # which node broke first
+foreshock diff a.json b.json
+foreshock export <run id> --merge                       # folds LoRA into the base
+foreshock export-hf <run id> -o tuned/                  # loads with from_pretrained
+foreshock export-onnx <run id> -o model.onnx            # needs the onnx extra: foreshock[onnx]
+foreshock doctor                                        # Python, GPU, dependencies, workspace
 ```
 
 ## Where things are stored
 
-Projects, runs and imported weights live under `~/.weightsmith`. Set `WEIGHTSMITH_HOME` to use another directory.
+Projects, runs and imported weights live under `~/.foreshock`. Set `FORESHOCK_HOME` to use another directory.
 
 ## Training on another machine
 
 The canvas can stay on a laptop while the training runs on a machine with a GPU that you reach over SSH:
 
 ```bash
-weightsmith remote user@gpu-box
+foreshock remote user@gpu-box
 ```
 
 This starts the daemon there, forwards `http://127.0.0.1:7870` to it and opens the canvas. The other machine needs
-`weightsmith` or [uv](https://docs.astral.sh/uv/) on its PATH; with uv alone, the first start downloads PyTorch.
+`foreshock` or [uv](https://docs.astral.sh/uv/) on its PATH; with uv alone, the first start downloads PyTorch.
 Projects, runs and data paths are those of the other machine.
 
 The connection comes back by itself after a drop, and Ctrl+C closes only the tunnel. The daemon and its runs continue
-until you stop them with `weightsmith remote user@gpu-box --stop`. It listens on a socket in a directory only you can
-open, so other users of a shared machine cannot reach it, as they could with `weightsmith serve` there. SSH uses your own configuration, so aliases, keys and
+until you stop them with `foreshock remote user@gpu-box --stop`. It listens on a socket in a directory only you can
+open, so other users of a shared machine cannot reach it, as they could with `foreshock serve` there. SSH uses your own configuration, so aliases, keys and
 jump hosts from `~/.ssh/config` work. If the key has a passphrase, load it into
 `ssh-agent` first, or ssh asks for it at every connection.
 
@@ -118,4 +118,4 @@ jump hosts from `~/.ssh/config` work. If the key has a passphrase, load it into
 
 The daemon runs training code, so it only answers browser requests from the canvas it serves itself. A page
 from anywhere else gets 403, one on another port of the same machine included, and host names other than
-loopback or an IP are refused (DNS rebinding). To drive it from another origin, list it: `WEIGHTSMITH_ALLOW_ORIGINS=https://lab.example,http://10.0.0.7:5173`.
+loopback or an IP are refused (DNS rebinding). To drive it from another origin, list it: `FORESHOCK_ALLOW_ORIGINS=https://lab.example,http://10.0.0.7:5173`.

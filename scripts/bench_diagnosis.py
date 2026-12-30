@@ -54,7 +54,7 @@ def _conv():
 
 
 def _chain(items):
-    from weightsmith.core.registry import REGISTRY
+    from foreshock.core.registry import REGISTRY
 
     def port(i, ports):
         return f"{items[i][0]}.{[p.name for p in ports if not p.optional][0]}"
@@ -96,9 +96,9 @@ def run(spec: dict) -> dict:
     import torch
     from trainscope.core.config import load_config
 
+    from foreshock.codegen.emit import compile_graph, py_name
+    from foreshock.runtime.diagnose import first_broken
     from trainscope import TrainScope
-    from weightsmith.codegen.emit import compile_graph, py_name
-    from weightsmith.runtime.diagnose import first_broken
 
     torch.set_num_threads(1)
     logging.disable(logging.WARNING)  # a warning per step once the loss is NaN
@@ -142,7 +142,7 @@ def run(spec: dict) -> dict:
     opt = torch.optim.AdamW(groups, lr=3e-3)
     proj = torch.randn(math.prod(shape), 4)
     with tempfile.TemporaryDirectory() as tmp:
-        scope = TrainScope(model, opt, load_config({"profile": "weightsmith", "run_dir": tmp, "run_name": "scope"})).attach()
+        scope = TrainScope(model, opt, load_config({"profile": "foreshock", "run_dir": tmp, "run_name": "scope"})).attach()
         for step in range(STEPS):
             state["step"] = step
             x = torch.randint(16, (32, *shape)) if tokens else torch.randn(32, *shape)

@@ -9,7 +9,7 @@ const field = (f: string) => f.replace(/^model\.(train\.)?/, "").replace(/^confi
 const hashId = (id: string) => id.slice(0, 8);
 const val = (v: unknown) => (typeof v === "number" ? String(+v.toPrecision(4)) : v == null ? "—" : String(v));
 
-/** `label`: how a run is named; Weightsmith run ids are hashes, trainscope run names are readable. */
+/** `label`: how a run is named; Foreshock run ids are hashes, trainscope run names are readable. */
 export function WhyPanel({ base, runs, label = hashId }: { base: string; runs: string[]; label?: (run: string) => string }) {
   const [known, setKnown] = useState<RunSummary[] | null>(null);
   const [cmp, setCmp] = useState<Record<string, any> | null>(null);

@@ -1,4 +1,4 @@
-// Mirror of src/weightsmith/core/nodes/io.py.
+// Mirror of src/foreshock/core/nodes/io.py.
 
 import { type Rules } from "./kit";
 

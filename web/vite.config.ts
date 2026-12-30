@@ -3,10 +3,10 @@ import tailwind from "@tailwindcss/vite";
 import { defineConfig } from "vitest/config";
 
 declare const process: { env: Record<string, string | undefined> };
-const daemon = process.env.WEIGHTSMITH_DAEMON ?? "http://127.0.0.1:7860";
+const daemon = process.env.FORESHOCK_DAEMON ?? "http://127.0.0.1:7860";
 
 // `vite build --mode scope` builds the standalone trainscope UI into the Python package,
-// as index.html, so `pip install trainscope` ships the same views Weightsmith shows.
+// as index.html, so `pip install trainscope` ships the same views Foreshock shows.
 const scopeBuild = {
   outDir: "../trainscope/trainscope/ui/static",
   emptyOutDir: true,

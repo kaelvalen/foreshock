@@ -1,8 +1,8 @@
-"""Weightsmith: a graph IR, the PyTorch it compiles to, and the daemon that trains it."""
+"""Foreshock: a graph IR, the PyTorch it compiles to, and the daemon that trains it."""
 
 from importlib.metadata import PackageNotFoundError, version
 
 try:
-    __version__ = version("weightsmith-studio")
+    __version__ = version("foreshock")
 except PackageNotFoundError:  # run from a source tree that was never installed
     __version__ = "0"

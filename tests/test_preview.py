@@ -3,7 +3,7 @@
 import json
 from pathlib import Path
 
-from weightsmith.runtime.preview import preview
+from foreshock.runtime.preview import preview
 
 EX = Path(__file__).parent.parent / "examples"
 
@@ -58,7 +58,7 @@ def test_samples_stats_and_split():
 def test_stats_count_non_finite():
     import torch
 
-    from weightsmith.runtime.preview import _stats
+    from foreshock.runtime.preview import _stats
 
     s = _stats(torch.tensor([1.0, float("nan"), float("inf"), -2.0]))
     assert s == {"min": -2.0, "max": 1.0, "nan": 1, "inf": 1}
@@ -95,7 +95,7 @@ def test_ids_past_the_embedding_and_the_classes_are_errors():
 
 
 def test_matching_token_data_passes_and_preflight_agrees():
-    from weightsmith.runtime.preview import preflight
+    from foreshock.runtime.preview import preflight
 
     data = {"source": "synthetic", "kind": "reverse", "length": 8, "vocab": 16}
     assert preview(data, lm())["ok"]
@@ -104,7 +104,7 @@ def test_matching_token_data_passes_and_preflight_agrees():
 
 
 def test_crash_explanations():
-    from weightsmith.runtime.jobs import explain_crash
+    from foreshock.runtime.jobs import explain_crash
 
     gather = "IndexKernelUtils.cu:16: vectorized_gather_kernel: Assertion `ind >=0 && ind < ind_dim_size && \"oob\"` failed."
     assert "Embedding" in explain_crash([gather])

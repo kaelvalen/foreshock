@@ -1,4 +1,4 @@
-// Mirror of src/weightsmith/core/nodes/tensor.py.
+// Mirror of src/foreshock/core/nodes/tensor.py.
 
 import { halve, mod, need, rank, same, type Ins, type Outs, type P, type Rules } from "./kit";
 import { INT_DTYPES, ShapeError, dimAdd, dimDiv, dimMul, fmtShape, numel } from "../shapes";

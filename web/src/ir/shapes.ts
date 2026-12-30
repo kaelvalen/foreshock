@@ -1,4 +1,4 @@
-// Mirror of src/weightsmith/core/shapes.py. Python is the source of truth;
+// Mirror of src/foreshock/core/shapes.py. Python is the source of truth;
 // cross.test.ts checks this mirror against fixtures the Python analyzer produced.
 
 export type Dim = number | string;

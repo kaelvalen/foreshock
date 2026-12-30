@@ -1,6 +1,5 @@
 [project]
-# "weightsmith" on PyPI is another project; the product, the import and the command keep that name
-name = "weightsmith-studio"
+name = "foreshock"
 version = "0.1.1"
 description = "Draw a model as a graph, read the PyTorch it generates, train it on your own GPU and see which node broke first."
 readme = "README.md"
@@ -25,11 +24,10 @@ hf = ["safetensors>=0.4", "huggingface_hub>=0.25", "tokenizers>=0.20", "transfor
 onnx = ["onnx>=1.16", "onnxscript>=0.2", "onnxruntime>=1.18"]
 
 [project.urls]
-Repository = "https://github.com/kaelvalen/weightsmith"
+Repository = "https://github.com/kaelvalen/foreshock"
 
 [project.scripts]
-weightsmith = "weightsmith.runtime.cli:main"
-weightsmith-studio = "weightsmith.runtime.cli:main"  # so that `uvx weightsmith-studio serve` works
+foreshock = "foreshock.runtime.cli:main"
 
 [dependency-groups]
 dev = [
@@ -56,12 +54,12 @@ requires = ["hatchling"]
 build-backend = "hatchling.build"
 
 [tool.hatch.build.targets.wheel]
-packages = ["src/weightsmith"]
-artifacts = ["src/weightsmith/canvas"]
+packages = ["src/foreshock"]
+artifacts = ["src/foreshock/canvas"]
 
 [tool.hatch.build.targets.sdist]
 include = ["src", "README.md", "LICENSE"]
-artifacts = ["src/weightsmith/canvas"]
+artifacts = ["src/foreshock/canvas"]
 
 [[tool.uv.index]]
 name = "pytorch-cu128"

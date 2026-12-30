@@ -1,4 +1,4 @@
-// Mirror of src/weightsmith/core/nodes/residual.py.
+// Mirror of src/foreshock/core/nodes/residual.py.
 
 import { float, last, lastDim, need, rankAtLeast, type P, type Rules } from "./kit";
 import { ShapeError, SymbolEnv, fmtShape, type TensorType } from "../shapes";

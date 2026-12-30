@@ -2,12 +2,12 @@
 
 [![PyPI](https://img.shields.io/pypi/v/trainscope)](https://pypi.org/project/trainscope)
 [![Python](https://img.shields.io/pypi/pyversions/trainscope)](https://pypi.org/project/trainscope)
-[![CI](https://github.com/kaelvalen/weightsmith/actions/workflows/ci.yml/badge.svg)](https://github.com/kaelvalen/weightsmith/actions/workflows/ci.yml)
+[![CI](https://github.com/kaelvalen/foreshock/actions/workflows/ci.yml/badge.svg)](https://github.com/kaelvalen/foreshock/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 
 **Post-mortem debugger for LLM training loss spikes.**
 
-trainscope lives in the [Weightsmith](https://github.com/kaelvalen/weightsmith) repository (`trainscope/`) and records every Weightsmith run; it is still a standalone package for any PyTorch, Hugging Face or Lightning training loop.
+trainscope lives in the [Foreshock](https://github.com/kaelvalen/foreshock) repository (`trainscope/`) and records every Foreshock run; it is still a standalone package for any PyTorch, Hugging Face or Lightning training loop.
 
 It records per-layer gradients, weights, activation statistics and optimizer state while you train. After a loss spike it names the layer that broke first and shows the steps before it in a browser UI.
 
@@ -16,7 +16,7 @@ pip install trainscope
 trainscope demo   # trains 4 tiny runs (~10 s on CPU), 2 of which diverge, and opens the UI
 ```
 
-![Overview of a diverging run: loss and grad norm on a shared step axis, the layer heatmap below, and the signals that crossed before the spike](https://raw.githubusercontent.com/kaelvalen/weightsmith/main/trainscope/docs/images/overview.png)
+![Overview of a diverging run: loss and grad norm on a shared step axis, the layer heatmap below, and the signals that crossed before the spike](https://raw.githubusercontent.com/kaelvalen/foreshock/main/trainscope/docs/images/overview.png)
 
 ## Table of contents
 
@@ -37,7 +37,7 @@ trainscope demo   # trains 4 tiny runs (~10 s on CPU), 2 of which diverge, and o
 
 A loss curve shows that a run failed. By the time it does, the failure has reached every layer, so the curve cannot say where it began. trainscope keeps the per-layer record that can:
 
-- **What broke first.** The size of every weight and activation for the last 64 steps is kept on the device and written out when the loss spikes or becomes NaN. `trainscope.core.flight.what_broke_first` reads it and names the weight, layer, input batch or learning rate that jumped first. In Weightsmith's benchmark it was right in 145 of 152 injected failures (`scripts/bench_diagnosis.py` in the repository).
+- **What broke first.** The size of every weight and activation for the last 64 steps is kept on the device and written out when the loss spikes or becomes NaN. `trainscope.core.flight.what_broke_first` reads it and names the weight, layer, input batch or learning rate that jumped first. In Foreshock's benchmark it was right in 145 of 152 injected failures (`scripts/bench_diagnosis.py` in the repository).
 - **Loss change-point detection (CUSUM).** Catches small, lasting drifts ($0.10\sigma - 0.25\sigma$ per step). In a mini-GPT-2/wikitext-2 loss explosion it fired 9–11 steps before the loss diverged (mean 9.7, `scripts/verify_cusum_early_warning.py`).
 - **Activation kurtosis.** In the same scenario, excess kurtosis left its 3σ baseline 15–17 steps before divergence (mean 16.0, 3 of 3 seeds, `scripts/verify_kurtosis_early_warning.py`), earlier than CUSUM.
 - **Expert utilization (MoE).** For modules named `router`, records the share of tokens each expert gets. One expert taking over the routing was detected 4–12 steps before divergence (`expert_utilization_drift`, `scripts/verify_expert_collapse_signal.py`).
@@ -167,7 +167,7 @@ spike.
 
 With more than one run, a side panel answers "why did it blow up": where the loss curves separate, the config fields every spiked run shares against the stable ones, behavior clusters with their lead, and the nearest stable run with the fields it differs in. The UI follows your system's light or dark setting and loads no fonts or scripts from the network.
 
-The same views are the **Diagnose** tab in Weightsmith, where a heatmap row also selects the graph node that holds the layer.
+The same views are the **Diagnose** tab in Foreshock, where a heatmap row also selects the graph node that holds the layer.
 
 ### Screenshots
 
@@ -175,21 +175,21 @@ All taken from `trainscope demo` (two runs diverge under a learning-rate ramp, t
 
 **Overview.** Loss and grad norm on one step axis, the layer heatmap aligned underneath, and the signals that crossed before the spike with their lead. The loss line leaves the plot at the explosion with an off-scale marker instead of flattening the history.
 
-![Overview: loss and grad norm on a shared step axis, the layer heatmap below them, and the signals that crossed before the spike](https://raw.githubusercontent.com/kaelvalen/weightsmith/main/trainscope/docs/images/overview.png)
+![Overview: loss and grad norm on a shared step axis, the layer heatmap below them, and the signals that crossed before the spike](https://raw.githubusercontent.com/kaelvalen/foreshock/main/trainscope/docs/images/overview.png)
 
 **Dark mode** follows the system setting, from its own palette rather than an inverted one.
 
-![Overview in dark mode](https://raw.githubusercontent.com/kaelvalen/weightsmith/main/trainscope/docs/images/overview-dark.png)
+![Overview in dark mode](https://raw.githubusercontent.com/kaelvalen/foreshock/main/trainscope/docs/images/overview-dark.png)
 
 **Layers.** One parameter tensor's gradient, weight and activation signals over the run.
 
-![Layers: gradient norm, weight norm, activation kurtosis and max gradient over the run for one tensor](https://raw.githubusercontent.com/kaelvalen/weightsmith/main/trainscope/docs/images/layers-view.png)
+![Layers: gradient norm, weight norm, activation kurtosis and max gradient over the run for one tensor](https://raw.githubusercontent.com/kaelvalen/foreshock/main/trainscope/docs/images/layers-view.png)
 
 **Spikes.** The root-cause cascade for a spike, with loss, grad norm and per-layer signals around it on a shared cursor.
 
-![Spikes: the cascade summary for the spike at step 113 and the loss, grad norm and layer charts around it](https://raw.githubusercontent.com/kaelvalen/weightsmith/main/trainscope/docs/images/spikes-view.png)
+![Spikes: the cascade summary for the spike at step 113 and the loss, grad norm and layer charts around it](https://raw.githubusercontent.com/kaelvalen/foreshock/main/trainscope/docs/images/spikes-view.png)
 
-The UI is served by default after `pip install trainscope` (pre-built assets included). From a source checkout it is built from Weightsmith's web package:
+The UI is served by default after `pip install trainscope` (pre-built assets included). From a source checkout it is built from Foreshock's web package:
 
 ```bash
 cd web && pnpm install && pnpm run build:scope   # writes trainscope/trainscope/ui/static
@@ -336,23 +336,23 @@ raise `activation_metrics_every_n_steps`, or restrict activations with
 
 ## Development
 
-trainscope is a member of the Weightsmith uv workspace:
+trainscope is a member of the Foreshock uv workspace:
 
 ```bash
-git clone https://github.com/kaelvalen/weightsmith.git
-cd weightsmith
+git clone https://github.com/kaelvalen/foreshock.git
+cd foreshock
 uv sync                                      # both packages, editable
 cd trainscope && uv run pytest -q            # trainscope's own suite and config
 uv run ruff check trainscope/ tests/ scripts/ examples/ && uv run mypy trainscope/ tests/
 ```
 
-`scripts/check.sh` at the repository root runs everything, Weightsmith's suites included. The package must not import Weightsmith (a test enforces it).
+`scripts/check.sh` at the repository root runs everything, Foreshock's suites included. The package must not import Foreshock (a test enforces it).
 
 See [CONTRIBUTING.md](CONTRIBUTING.md) for coding style and pull request guidelines.
 
 ## Publishing
 
-Releases are cut from the Weightsmith repository with a `trainscope-v<version>` tag (the version in `trainscope/pyproject.toml`). The publish workflow runs the checks, builds the UI into the package, builds the wheel and sdist and uploads them to PyPI with trusted publishing.
+Releases are cut from the Foreshock repository with a `trainscope-v<version>` tag (the version in `trainscope/pyproject.toml`). The publish workflow runs the checks, builds the UI into the package, builds the wheel and sdist and uploads them to PyPI with trusted publishing.
 
 ## License
 

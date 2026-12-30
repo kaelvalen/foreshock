@@ -1,6 +1,6 @@
 """Build the Loop Transformer project: one pre-LN block applied N times with shared weights, on the reverse task.
 
-    uv run python scripts/build_loop.py [port]               # PUT to the daemon (or write ~/.weightsmith directly)
+    uv run python scripts/build_loop.py [port]               # PUT to the daemon (or write ~/.foreshock directly)
     uv run python scripts/build_loop.py --write-job out.json
 """
 
@@ -14,9 +14,9 @@ import urllib.error
 import urllib.request
 from pathlib import Path
 
-from weightsmith.core import ir, templates, validate
-from weightsmith.core.templates import Body
-from weightsmith.runtime.store import Store
+from foreshock.core import ir, templates, validate
+from foreshock.core.templates import Body
+from foreshock.runtime.store import Store
 
 LOOPS, D, VOCAB, T = 6, 64, 16, 16
 
@@ -96,7 +96,7 @@ def save(p: dict, port: str) -> None:
         print(f"saved through {url}: variants {', '.join(p['variants'])}")
     except OSError:
         Store().save_project(p)
-        print(f"daemon not reachable; wrote ~/.weightsmith/projects/{slug}.json: variants {', '.join(p['variants'])}")
+        print(f"daemon not reachable; wrote ~/.foreshock/projects/{slug}.json: variants {', '.join(p['variants'])}")
 
 
 def main() -> int:

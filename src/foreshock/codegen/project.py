@@ -13,9 +13,9 @@ from typing import Any
 
 import yaml
 
-from weightsmith.core import ir
-from weightsmith.core.registry import expand_defaults
-from weightsmith.core.shapes import is_symbol
+from foreshock.core import ir
+from foreshock.core.registry import expand_defaults
+from foreshock.core.shapes import is_symbol
 
 from .emit import Compiled, compile_graph, py_name
 
@@ -37,7 +37,7 @@ DEFAULT_TRAIN: dict[str, Any] = {
     "checkpoint": {"every_steps": None, "keep": 2},
     # trainscope recording under <run>/scope/; not part of the run's identity
     # node_profile: per-node time and memory over a few steps after warm-up ({"start": 5, "steps": 3})
-    "diagnostics": {"trainscope": True, "profile": "weightsmith", "node_profile": True},
+    "diagnostics": {"trainscope": True, "profile": "foreshock", "node_profile": True},
 }
 
 DEFAULT_DATA: dict[str, Any] = {"source": "synthetic", "split": {"val": 0.1, "seed": 0}, "preprocess": []}
@@ -102,7 +102,7 @@ def job_hashes(job: dict[str, Any]) -> dict[str, str]:
 
 
 def _template(name: str) -> str:
-    return (resources.files("weightsmith.codegen") / "templates" / name).read_text()
+    return (resources.files("foreshock.codegen") / "templates" / name).read_text()
 
 
 def _config(job: dict[str, Any], compiled: Compiled) -> dict[str, Any]:
@@ -136,7 +136,7 @@ def _config(job: dict[str, Any], compiled: Compiled) -> dict[str, Any]:
 
 
 def write_run(job: dict[str, Any], out_dir: str | Path, job_hash: str | None = None, python=None) -> Compiled:
-    """Emit a self-contained, re-runnable folder: python train.py works without Weightsmith."""
+    """Emit a self-contained, re-runnable folder: python train.py works without Foreshock."""
     job = normalize_job(job)
     out = Path(out_dir)
     out.mkdir(parents=True, exist_ok=True)
@@ -150,12 +150,12 @@ def write_run(job: dict[str, Any], out_dir: str | Path, job_hash: str | None = N
     (out / "module_map.json").write_text(json.dumps({py_name(n["id"]): n["id"] for n in job["graph"]["nodes"]}))
     (out / "train.py").write_text(_template("train.py"))
     (out / "data.py").write_text(_template("data.py"))
-    header = f"# Weightsmith job config. graph {compiled.graph_hash[:12]}" + (f", job {job_hash[:12]}" if job_hash else "") + "\n"
+    header = f"# Foreshock job config. graph {compiled.graph_hash[:12]}" + (f", job {job_hash[:12]}" if job_hash else "") + "\n"
     (out / "config.yaml").write_text(header + yaml.safe_dump(cfg, sort_keys=False))
     (out / "graph.json").write_text(json.dumps(job["graph"], indent=2))
     (out / "README.md").write_text(
         f"# {job['graph'].get('name') or 'graph'}\n\n"
-        "Exported by Weightsmith. Re-run without the canvas:\n\n"
+        "Exported by Foreshock. Re-run without the canvas:\n\n"
         "    pip install torch numpy pyyaml\n    python train.py\n\n"
         "- `model.py`: the model, one `# node:` comment per graph node\n"
         "- `scope/`: trainscope recording of the run (`pip install trainscope`, then `trainscope ui --run scope`)\n"

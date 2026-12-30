@@ -1,4 +1,4 @@
-// Shape rules and parameter counts, one module per node family, mirroring src/weightsmith/core/nodes/.
+// Shape rules and parameter counts, one module per node family, mirroring src/foreshock/core/nodes/.
 
 import type { Rules } from "./kit";
 import { rules as io } from "./io";

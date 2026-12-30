@@ -6,9 +6,9 @@ from conftest import tiny_classifier
 from fastapi.testclient import TestClient
 from test_runtime import submit, wait
 
-from weightsmith.runtime.cli import main
-from weightsmith.runtime.diagnose import diagnose, first_broken, sentence
-from weightsmith.runtime.server import create_app
+from foreshock.runtime.cli import main
+from foreshock.runtime.diagnose import diagnose, first_broken, sentence
+from foreshock.runtime.server import create_app
 
 BREAKS = '''
 class Breaks(nn.Module):

@@ -1,7 +1,7 @@
 import pytest
 from conftest import load_example
 
-from weightsmith.core import pynode, validate
+from foreshock.core import pynode, validate
 
 GOOD = """
 class Gate(nn.Module):
@@ -238,7 +238,7 @@ class SysAware(nn.Module):
 
 def test_python_nodes_are_read_without_passing_a_bridge(tmp_path):
     """The budget, exports and data checks analyse graphs too: a bridge someone forgot must not make a valid graph invalid."""
-    from weightsmith.codegen import project
+    from foreshock.codegen import project
 
     graph = load_example("python_node_memory")
     a = validate.analyze(graph)

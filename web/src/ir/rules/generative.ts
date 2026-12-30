@@ -1,4 +1,4 @@
-// Mirror of src/weightsmith/core/nodes/generative.py.
+// Mirror of src/foreshock/core/nodes/generative.py.
 
 import { float, lastDim, need, rankAtLeast, type Rules } from "./kit";
 import { ShapeError } from "../shapes";

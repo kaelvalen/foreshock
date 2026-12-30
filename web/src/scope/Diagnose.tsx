@@ -1,4 +1,4 @@
-// The Diagnose tab: trainscope's view of one run. Weightsmith passes onSelectLayer so a layer
+// The Diagnose tab: trainscope's view of one run. Foreshock passes onSelectLayer so a layer
 // can be shown on the canvas; the standalone trainscope UI renders the same component without it.
 import { useState } from "react";
 import { Layers } from "./Layers";

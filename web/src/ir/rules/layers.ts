@@ -1,4 +1,4 @@
-// Mirror of src/weightsmith/core/nodes/layers.py.
+// Mirror of src/foreshock/core/nodes/layers.py.
 
 import { channels, float, lastDim, need, rank, rankAtLeast, type P, type Rules } from "./kit";
 import { ShapeError } from "../shapes";

@@ -8,8 +8,8 @@ import { useStore } from "../state/store";
 import { viewportCenter } from "./Canvas";
 import { fmtCount } from "./Inspector";
 
-export const NODE_MIME = "application/x-weightsmith-node";
-export const TEMPLATE_MIME = "application/x-weightsmith-template";
+export const NODE_MIME = "application/x-foreshock-node";
+export const TEMPLATE_MIME = "application/x-foreshock-template";
 
 /**
  * Add a node the way a person builds a network: after the selected node (wired and sized
@@ -115,7 +115,7 @@ export function Library() {
   const [q, setQ] = useState("");
   const [closed, setClosed] = useState<Record<string, boolean>>(() => {
     try {
-      return JSON.parse(localStorage.getItem("weightsmith.library") ?? "{}");
+      return JSON.parse(localStorage.getItem("foreshock.library") ?? "{}");
     } catch {
       return {};
     }
@@ -124,7 +124,7 @@ export function Library() {
     const next = { ...closed, [k]: !closed[k] };
     setClosed(next);
     try {
-      localStorage.setItem("weightsmith.library", JSON.stringify(next));
+      localStorage.setItem("foreshock.library", JSON.stringify(next));
     } catch {
       /* ignore */
     }

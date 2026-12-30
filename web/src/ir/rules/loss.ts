@@ -1,4 +1,4 @@
-// Mirror of src/weightsmith/core/nodes/loss.py.
+// Mirror of src/foreshock/core/nodes/loss.py.
 
 import { float, need, rank, rankAtLeast, type Ins, type Outs, type P, type Rules } from "./kit";
 import { INT_DTYPES, ShapeError, SymbolEnv } from "../shapes";

@@ -1,8 +1,8 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://weightsmith.dev/schema/ir/1",
+  "$id": "https://foreshock.dev/schema/ir/1",
   "title": "Graph",
-  "description": "Weightsmith graph IR, schema version 1. Framework-independent; the single contract between canvas, backend and runtime.",
+  "description": "Foreshock graph IR, schema version 1. Framework-independent; the single contract between canvas, backend and runtime.",
   "type": "object",
   "required": ["schema", "nodes", "edges"],
   "additionalProperties": false,

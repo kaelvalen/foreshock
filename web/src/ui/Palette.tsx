@@ -35,7 +35,7 @@ export function useCommands(): Command[] {
   return useMemo(() => {
     const g = st.graph();
     const cmds: Command[] = [
-      { id: "help", label: "How Weightsmith works", hint: "?", run: () => window.dispatchEvent(new CustomEvent("ws:help")) },
+      { id: "help", label: "How Foreshock works", hint: "?", run: () => window.dispatchEvent(new CustomEvent("ws:help")) },
       { id: "view:projects", label: "Go to Projects", run: () => st.setView("projects") },
       { id: "view:model", label: "Go to Model (canvas)", hint: "1", run: () => st.setView("model") },
       { id: "view:data", label: "Go to Data", hint: "2", run: () => st.setView("data") },
@@ -167,7 +167,7 @@ export function toggleTheme() {
   const dark = root.dataset.theme ? root.dataset.theme === "dark" : matchMedia("(prefers-color-scheme: dark)").matches;
   root.dataset.theme = dark ? "light" : "dark";
   try {
-    localStorage.setItem("weightsmith.theme", root.dataset.theme);
+    localStorage.setItem("foreshock.theme", root.dataset.theme);
   } catch {
     /* ignore */
   }

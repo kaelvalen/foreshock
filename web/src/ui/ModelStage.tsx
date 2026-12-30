@@ -8,7 +8,7 @@ import { shortcut } from "./keys";
 import { Library } from "./Library";
 import { CodeView } from "./RunViews";
 
-const KEY = "weightsmith.library";
+const KEY = "foreshock.library";
 
 export function ModelStage() {
   const modelView = useStore((s) => s.modelView);

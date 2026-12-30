@@ -3,8 +3,8 @@ import json
 
 import pytest
 
-from weightsmith.runtime import cli
-from weightsmith.runtime.onnx_export import _resolve_shape, export_graph_onnx
+from foreshock.runtime import cli
+from foreshock.runtime.onnx_export import _resolve_shape, export_graph_onnx
 
 MLP_GRAPH = {
     "schema": 1,

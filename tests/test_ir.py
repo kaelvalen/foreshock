@@ -2,7 +2,7 @@ import copy
 
 import pytest
 
-from weightsmith.core import diff, ir, select
+from foreshock.core import diff, ir, select
 
 
 def test_layout_and_labels_do_not_change_hash(mnist):

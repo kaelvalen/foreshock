@@ -1,4 +1,4 @@
-// Mirror of src/weightsmith/core/nodes/attention.py.
+// Mirror of src/foreshock/core/nodes/attention.py.
 
 import { bias, float, lastDim, need, rank, rankAtLeast, seq, type Ins, type Outs, type P, type Rules } from "./kit";
 import { ShapeError, SymbolEnv, fmtShape } from "../shapes";

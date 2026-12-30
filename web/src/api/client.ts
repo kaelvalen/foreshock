@@ -1,4 +1,4 @@
-// Thin client for the Weightsmith daemon (src/weightsmith/runtime/server.py).
+// Thin client for the Foreshock daemon (src/foreshock/runtime/server.py).
 
 import type { Graph } from "../ir/types";
 
@@ -42,7 +42,7 @@ export interface RunEvent {
 /** Daemon address: "" is the daemon that served this page; set another for a remote GPU (F6). */
 export function daemonBase(): string {
   try {
-    return (localStorage.getItem("weightsmith.daemon") ?? "").replace(/\/$/, "");
+    return (localStorage.getItem("foreshock.daemon") ?? "").replace(/\/$/, "");
   } catch {
     return "";
   }
@@ -50,8 +50,8 @@ export function daemonBase(): string {
 
 export function setDaemonBase(url: string) {
   try {
-    if (url) localStorage.setItem("weightsmith.daemon", url.replace(/\/$/, ""));
-    else localStorage.removeItem("weightsmith.daemon");
+    if (url) localStorage.setItem("foreshock.daemon", url.replace(/\/$/, ""));
+    else localStorage.removeItem("foreshock.daemon");
   } catch {
     /* storage unavailable */
   }

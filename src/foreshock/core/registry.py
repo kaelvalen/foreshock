@@ -1,6 +1,6 @@
 """Node type registry: what a node type declares, and the table of all of them.
 
-The definitions live in core/nodes/, one module per family; importing weightsmith.core
+The definitions live in core/nodes/, one module per family; importing foreshock.core
 registers them. The canvas mirrors the shape rules (web/src/ir/rules/) for instant feedback,
 and both sides are checked against the same fixtures (tests/test_cross_ts.py, web/src/ir/cross.test.ts).
 """

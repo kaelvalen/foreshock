@@ -1,4 +1,4 @@
-"""Weightsmith daemon: HTTP + WebSocket API over the core, codegen and job manager.
+"""Foreshock daemon: HTTP + WebSocket API over the core, codegen and job manager.
 
 The canvas only talks to this API. A remote GPU box runs the same daemon behind
 an SSH tunnel; nothing in the protocol assumes a local path.
@@ -23,14 +23,14 @@ from pydantic import BaseModel
 from starlette.background import BackgroundTask
 from trainscope.ui.server import make_router as make_scope_router
 
-from weightsmith import __version__
-from weightsmith.codegen import project as codegen
-from weightsmith.codegen.emit import CodegenError, compile_graph
-from weightsmith.core import diff as ir_diff
-from weightsmith.core import ir, nodes, pynode, registry, validate
+from foreshock import __version__
+from foreshock.codegen import project as codegen
+from foreshock.codegen.emit import CodegenError, compile_graph
+from foreshock.core import diff as ir_diff
+from foreshock.core import ir, nodes, pynode, registry, validate
 
 from .jobs import JobManager, export_hf, export_zip
-from .store import Store
+from .store import Store, default_root
 
 PROTOCOL = 1
 
@@ -142,7 +142,7 @@ LOOPBACK_HOSTS = {"localhost", "127.0.0.1", "::1"}
 
 
 def extra_origins() -> list[str]:
-    return [o.strip().rstrip("/") for o in os.environ.get("WEIGHTSMITH_ALLOW_ORIGINS", "").split(",") if o.strip()]
+    return [o.strip().rstrip("/") for o in os.environ.get("FORESHOCK_ALLOW_ORIGINS", "").split(",") if o.strip()]
 
 
 def _host_ok(host: str) -> bool:
@@ -163,7 +163,7 @@ class OriginGuard:
 
     The daemon runs training code (Python nodes, file paths in jobs), so a page on another site must not be
     able to drive it: CORS alone only hides responses, it does not stop a request from being acted on.
-    Another port of this machine is another site too: `weightsmith remote` opens a page there that a different
+    Another port of this machine is another site too: `foreshock remote` opens a page there that a different
     machine wrote.
     Requests without an Origin (the CLI, scripts, same-origin GETs) pass; check_host adds DNS-rebinding protection.
     """
@@ -208,7 +208,7 @@ def create_app(root: Path | None = None, web_dist: Path | None = None, check_hos
         await jobs.shutdown()
         bridge.close()
 
-    app = FastAPI(title="Weightsmith daemon", version=__version__, lifespan=lifespan)
+    app = FastAPI(title="Foreshock daemon", version=__version__, lifespan=lifespan)
     app.state.store = store
     app.add_middleware(CORSMiddleware, allow_origins=extra_origins(),
                        allow_methods=["*"], allow_headers=["*"])
@@ -233,7 +233,7 @@ def create_app(root: Path | None = None, web_dist: Path | None = None, check_hos
         return {"ok": True, "version": __version__, "protocol": PROTOCOL, "schema": ir.SCHEMA_VERSION, "workspace": str(store.root),
                 # where runs land, as the interface shows it; a temp or deleted workspace is how runs "vanish"
                 "workspace_label": str(store.root).replace(str(home), "~", 1),
-                "workspace_default": store.root.resolve() == (home / ".weightsmith").resolve(),
+                "workspace_default": store.root.resolve() == default_root().resolve(),
                 "workspace_exists": store.root.is_dir()}
 
     @app.get("/api/catalog")
@@ -332,7 +332,7 @@ def create_app(root: Path | None = None, web_dist: Path | None = None, check_hos
     @app.post("/api/import/hf")
     async def import_hf(body: ImportBody):
         """Download (if needed) and convert a Hugging Face model into a new project."""
-        from weightsmith.importers.hf import ImportError_
+        from foreshock.importers.hf import ImportError_
 
         from .importing import import_to_project
 
@@ -493,7 +493,7 @@ def create_app(root: Path | None = None, web_dist: Path | None = None, check_hos
     async def export(rid: str, merge: bool = False):
         _run_or_404(rid)
         tmp = Path(tempfile.mkdtemp())
-        path = await asyncio.to_thread(export_zip, store, rid, tmp / f"weightsmith-{rid}.zip", merge)
+        path = await asyncio.to_thread(export_zip, store, rid, tmp / f"foreshock-{rid}.zip", merge)
         import shutil
 
         return FileResponse(path, filename=path.name, background=BackgroundTask(shutil.rmtree, tmp, True))

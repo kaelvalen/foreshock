@@ -5,17 +5,17 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [1.11.0] - Part of Weightsmith
+## [1.11.0] - Part of Foreshock
 
 ### Changed
-- **Moved into the Weightsmith repository** (`trainscope/`); issues and releases live there. The package is unchanged for users: `pip install trainscope`, same Python API, config and Arrow format.
+- **Moved into the Foreshock repository** (`trainscope/`); issues and releases live there. The package is unchanged for users: `pip install trainscope`, same Python API, config and Arrow format.
 - **The HTTP API is keyed by run.** Every per-run endpoint is `/api/runs/<run>/…` and the WebSocket `/api/runs/<run>/ws`; `POST /api/runs/select` and the server-side "active run" are gone. `/api/cluster` takes an optional `runs=` filter. Multi-run endpoints answer in single-run mode too. (`/api/*` is internal to the UI, as before.) The router is reusable: `trainscope.ui.server.make_router(resolve, list_runs)`.
-- **UI rebuilt on Weightsmith's web package** (TypeScript, the same views as Weightsmith's Diagnose tab). One run is shown at a time with a run picker; the runs index becomes a "why did it blow up" side panel (divergence step, shared config traits, clusters, nearest stable run). The heatmap metric is selectable.
+- **UI rebuilt on Foreshock's web package** (TypeScript, the same views as Foreshock's Diagnose tab). One run is shown at a time with a run picker; the runs index becomes a "why did it blow up" side panel (divergence step, shared config traits, clusters, nearest stable run). The heatmap metric is selectable.
 
 ### Added
 - A flight recorder: the size of every weight and layer activation for the last 64 steps, kept on the device and written to `flight/<step>.json` at a spike or the first non-finite loss. `trainscope.core.flight.what_broke_first` reads one and names the layer that jumped first. It adds 4% to a GPT-2 small step on an RTX 5060 Laptop (batch 4×256). Not recorded for sharded models or remote storage.
 - `TrainScope(..., model_config=...)` records the run's own configuration in `meta.json`, which run comparison and clustering diff; the default is unchanged.
-- `weightsmith` config preset (`minimal` without the attention/MLP activation filter).
+- `foreshock` config preset (`minimal` without the attention/MLP activation filter).
 - `DiskWriter.last_step`.
 
 ### Fixed

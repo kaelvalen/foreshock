@@ -1,7 +1,7 @@
 import pytest
 from conftest import tiny_classifier
 
-from weightsmith.runtime.sweep import MAX_RUNS, expand
+from foreshock.runtime.sweep import MAX_RUNS, expand
 
 
 def test_grid_expands_to_every_combination_with_names():

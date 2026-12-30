@@ -173,7 +173,7 @@ export const useStore = create<State>((set, get) => {
     saveTimer = window.setTimeout(async () => {
       const p = get().project;
       try {
-        localStorage.setItem("weightsmith.project", JSON.stringify(p));
+        localStorage.setItem("foreshock.project", JSON.stringify(p));
       } catch {
         /* storage unavailable */
       }
@@ -337,7 +337,7 @@ export const useStore = create<State>((set, get) => {
       await api.deleteProject(slug).catch(() => undefined);
       if (get().project.slug === slug) {
         try {
-          localStorage.removeItem("weightsmith.project");
+          localStorage.removeItem("foreshock.project");
         } catch {
           /* ignore */
         }
@@ -360,7 +360,7 @@ export const useStore = create<State>((set, get) => {
 
     importProject: async (p) => {
       if (!p?.variants) {
-        get().notify("not a Weightsmith project file", true);
+        get().notify("not a Foreshock project file", true);
         return;
       }
       await get().refreshProjects();
@@ -387,7 +387,7 @@ export const useStore = create<State>((set, get) => {
       if (!selection.length) return;
       const clip = copySelection(get().graph(), scope, selection);
       set({ clip });
-      navigator.clipboard?.writeText(JSON.stringify({ weightsmith: "nodes", ...clip })).catch(() => undefined);
+      navigator.clipboard?.writeText(JSON.stringify({ foreshock: "nodes", ...clip })).catch(() => undefined);
       get().notify(`copied ${selection.length} node${selection.length > 1 ? "s" : ""}`);
     },
 
@@ -503,7 +503,7 @@ export const useStore = create<State>((set, get) => {
         get().watchRun(rec.id);
         await get().refreshRuns();
       } catch (e) {
-        const msg = e instanceof ApiError ? e.message : "daemon unreachable; start it with `weightsmith serve`";
+        const msg = e instanceof ApiError ? e.message : "daemon unreachable; start it with `foreshock serve`";
         get().notify(msg, true);
       }
     },
@@ -516,7 +516,7 @@ export const useStore = create<State>((set, get) => {
       try {
         done = await api.goodnight({ graph: get().graph(), data: job.data, train: job.train, init: job.init ?? {}, steps });
       } catch (e) {
-        get().notify(e instanceof ApiError ? e.message : "daemon unreachable; start it with `weightsmith serve`", true);
+        get().notify(e instanceof ApiError ? e.message : "daemon unreachable; start it with `foreshock serve`", true);
       }
       const { [key]: _, ...rest } = get().night;
       set({ night: done && done.verdict !== "stopped" ? { ...rest, [key]: done } : rest });
@@ -559,7 +559,7 @@ export const useStore = create<State>((set, get) => {
 
 function loadLocal(): Project | null {
   try {
-    const raw = localStorage.getItem("weightsmith.project");
+    const raw = localStorage.getItem("foreshock.project");
     if (!raw) return null;
     const p = JSON.parse(raw) as Project;
     if (!p.variants?.[p.active]) return null;
@@ -583,7 +583,7 @@ export async function boot() {
   await s.refreshProjects();
   let saved = false;
   try {
-    saved = !!localStorage.getItem("weightsmith.project");
+    saved = !!localStorage.getItem("foreshock.project");
   } catch {
     /* storage unavailable */
   }

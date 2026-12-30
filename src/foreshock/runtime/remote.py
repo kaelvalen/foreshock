@@ -1,4 +1,4 @@
-"""`weightsmith remote HOST`: the daemon on a machine with a GPU, the canvas in the browser here.
+"""`foreshock remote HOST`: the daemon on a machine with a GPU, the canvas in the browser here.
 
 Everything goes through the system's ssh, so keys, ports and jump hosts come from ~/.ssh/config.
 The remote daemon listens on a socket in a directory only its user can open, since it runs code and
@@ -23,19 +23,21 @@ import webbrowser
 
 from .. import __version__
 
-_RELEASE = f"https://github.com/kaelvalen/weightsmith/releases/download/v{__version__}"
+_RELEASE = f"https://github.com/kaelvalen/foreshock/releases/download/v{__version__}"
 
-# Finds weightsmith on the remote machine, or lets uv fetch it, and starts the daemon in its own
+# Finds foreshock on the remote machine, or lets uv fetch it, and starts the daemon in its own
 # session. Everything the daemon prints goes to a log, so a failed start can be shown.
 _DIR = """
-dir="${WEIGHTSMITH_HOME:-$HOME/.weightsmith}/remote"
+home="$HOME/.foreshock"  # the same choice as store.default_root
+if [ -d "$HOME/.weightsmith" ] && [ ! -d "$home" ]; then home="$HOME/.weightsmith"; fi
+dir="${FORESHOCK_HOME:-$home}/remote"
 """
 _PREPARE = _DIR + 'mkdir -p "$dir" && chmod 700 "$dir" && cd "$dir" && pwd -P'
 _START = _DIR + """
 PATH="$HOME/.local/bin:$HOME/.cargo/bin:$PATH"
-if command -v weightsmith >/dev/null; then set -- weightsmith
-elif command -v uvx >/dev/null; then set -- uvx $package weightsmith
-else echo "neither weightsmith nor uv is installed there; install uv: https://docs.astral.sh/uv/" >&2; exit 3
+if command -v foreshock >/dev/null; then set -- foreshock
+elif command -v uvx >/dev/null; then set -- uvx $package foreshock
+else echo "neither foreshock nor uv is installed there; install uv: https://docs.astral.sh/uv/" >&2; exit 3
 fi
 detach=; if command -v setsid >/dev/null; then detach=setsid; fi
 nohup $detach "$@" serve --socket "$dir/daemon.sock" >"$dir/daemon.log" 2>&1 </dev/null &
@@ -45,10 +47,10 @@ _LOG = _DIR + 'tail -n 5 "$dir/daemon.log"'
 _ALIVE = _DIR + 'kill -0 "$(cat "$dir/daemon.pid")"'
 _STOP = _DIR + """
 pid="$dir/daemon.pid"
-[ -f "$pid" ] || { echo "no daemon was started there by weightsmith remote" >&2; exit 1; }
+[ -f "$pid" ] || { echo "no daemon was started there by foreshock remote" >&2; exit 1; }
 p=$(cat "$pid")
 case "$(ps -o args= -p "$p" 2>/dev/null)" in
-  *weightsmith*) pkill -TERM -P "$p" 2>/dev/null; kill "$p" 2>/dev/null; echo stopped ;;
+  *foreshock*) pkill -TERM -P "$p" 2>/dev/null; kill "$p" 2>/dev/null; echo stopped ;;
   *) echo "it was not running" ;;
 esac
 rm -f "$pid"
@@ -56,7 +58,7 @@ rm -f "$pid"
 
 
 def _ssh(*args: str) -> list[str]:
-    return [*shlex.split(os.environ.get("WEIGHTSMITH_SSH", "ssh")), *args]
+    return [*shlex.split(os.environ.get("FORESHOCK_SSH", "ssh")), *args]
 
 
 def _on(host: str, script: str) -> subprocess.CompletedProcess:
@@ -92,11 +94,11 @@ def stop(host: str) -> int:
 
 
 def _uvx_args(package: str | None) -> str:
-    """What uvx installs on a machine without weightsmith: this version's release, or the package given."""
+    """What uvx installs on a machine without foreshock: this version's release, or the package given."""
     if package:
         return f"--from {shlex.quote(package)}"
     recorder = f"trainscope-{importlib.metadata.version('trainscope')}-py3-none-any.whl"
-    return f"--with {_RELEASE}/{recorder} --from {_RELEASE}/weightsmith_studio-{__version__}-py3-none-any.whl"
+    return f"--with {_RELEASE}/{recorder} --from {_RELEASE}/foreshock-{__version__}-py3-none-any.whl"
 
 
 def connect(host: str, local: int, open_browser: bool, package: str | None, wait: float = 1800) -> int:
@@ -110,7 +112,7 @@ def connect(host: str, local: int, open_browser: bool, package: str | None, wait
         return 1
     remote = (r.stdout.strip().splitlines() or [""])[-1] + "/daemon.sock"
     if not re.fullmatch(r"/[\w./@+ -]+", remote):  # ssh expands ${VARIABLES} and splits at ":" in this argument
-        print(f"cannot forward to {remote!r}; set WEIGHTSMITH_HOME there to a path of letters, digits and ./@+-_", file=sys.stderr)
+        print(f"cannot forward to {remote!r}; set FORESHOCK_HOME there to a path of letters, digits and ./@+-_", file=sys.stderr)
         return 1
     local = _free_port(local)
     tunnel = _tunnel(host, local, remote)
@@ -137,10 +139,10 @@ def connect(host: str, local: int, open_browser: bool, package: str | None, wait
                     return 1
                 time.sleep(2)
         if health.get("version") != __version__:
-            print(f"note: {host} runs weightsmith {health.get('version', '0.1.0')}, this is {__version__}")
+            print(f"note: {host} runs foreshock {health.get('version', '0.1.0')}, this is {__version__}")
         url = f"http://127.0.0.1:{local}"
         print(f"{host} is at {url}\nCtrl+C closes the connection; runs there go on. "
-              f"Stop the daemon with: weightsmith remote {host} --stop")
+              f"Stop the daemon with: foreshock remote {host} --stop")
         if open_browser:
             webbrowser.open(url)
         while True:

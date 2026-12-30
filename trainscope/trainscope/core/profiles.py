@@ -47,11 +47,11 @@ def production() -> dict:
     }
 
 
-def weightsmith() -> dict:
-    """Weightsmith's default: low overhead on every run, all layers kept.
+def foreshock() -> dict:
+    """Foreshock's default: low overhead on every run, all layers kept.
 
     Like ``minimal`` but without the attn/mlp activation filter, because
-    Weightsmith's module names come from graph node ids.
+    Foreshock's module names come from graph node ids.
     """
     preset = minimal()
     preset.pop("activation_layer_filter")
@@ -60,7 +60,8 @@ def weightsmith() -> dict:
 
 PRESETS: dict[str, Callable[[], dict]] = {
     "minimal": minimal,
-    "weightsmith": weightsmith,
+    "foreshock": foreshock,
+    "weightsmith": foreshock,  # its name until Foreshock 0.1.1; saved projects still ask for it
     "default": default,
     "debug": debug,
     "production": production,

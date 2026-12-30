@@ -96,7 +96,7 @@ function InitPanel() {
   const setJob = useStore((s) => s.setJob);
   return (
     <Section title="Start from">
-      <Row label="weights" hint="safetensors or .pt with the model's parameter names (weightsmith import writes these)">
+      <Row label="weights" hint="safetensors or .pt with the model's parameter names (foreshock import writes these)">
         <Field mono value={init.weights ?? ""} placeholder="random initialisation" onCommit={(v) => setJob("init", v ? { weights: v } : {})} />
       </Row>
       <p className="m-0 mt-1 text-label text-muted">LoRA and adapters start fresh; every other tensor must be in the file.</p>
@@ -344,7 +344,7 @@ function usePreview(): [PreviewState, () => void] {
   const key = JSON.stringify([data, graph.nodes, graph.edges]);
   const [state, setState] = useState<PreviewState>(() => ({ busy: false, result: previewCache.get(key) }));
   const load = () => {
-    if (daemon !== "online") return setState({ busy: false, why: "The daemon is offline; start it with weightsmith serve." });
+    if (daemon !== "online") return setState({ busy: false, why: "The daemon is offline; start it with foreshock serve." });
     setState((s) => ({ ...s, busy: true }));
     api
       .dataPreview(data, graph)
@@ -413,7 +413,7 @@ function Readiness({ preview }: { preview: PreviewState }) {
         >
           {preview.busy ? "checking the data…" : !r ? "data not checked yet" : dataOk ? "data fits the inputs" : fail}
         </Check>
-        <Check ok={daemon === "online"}>{daemon === "online" ? "daemon online" : "daemon offline: weightsmith serve"}</Check>
+        <Check ok={daemon === "online"}>{daemon === "online" ? "daemon online" : "daemon offline: foreshock serve"}</Check>
         <Check
           ok={!!night && night !== "busy" && night.verdict === "ok"}
           pending={!night || night === "busy" || night.verdict === "unchecked"}

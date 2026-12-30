@@ -1,4 +1,4 @@
-"""`weightsmith remote` against a stand-in for ssh that runs the command here and forwards the port."""
+"""`foreshock remote` against a stand-in for ssh that runs the command here and forwards the port."""
 
 import json
 import os
@@ -57,8 +57,8 @@ def health(port):
 def env(tmp_path):
     (tmp_path / "ssh.py").write_text(FAKE_SSH)
     bin_dir = Path(sys.executable).parent
-    return {**os.environ, "HOME": str(tmp_path), "WEIGHTSMITH_HOME": str(tmp_path / "ws"), "PATH": f"{bin_dir}:{os.environ['PATH']}",
-            "WEIGHTSMITH_SSH": f"{sys.executable} {tmp_path / 'ssh.py'}", "PYTHONUNBUFFERED": "1"}
+    return {**os.environ, "HOME": str(tmp_path), "FORESHOCK_HOME": str(tmp_path / "ws"), "PATH": f"{bin_dir}:{os.environ['PATH']}",
+            "FORESHOCK_SSH": f"{sys.executable} {tmp_path / 'ssh.py'}", "PYTHONUNBUFFERED": "1"}
 
 
 def answers(sock):
@@ -67,7 +67,7 @@ def answers(sock):
 
 
 def test_the_daemon_outlives_the_connection_and_stops_on_request(env, tmp_path):
-    cmd, sock = [sys.executable, "-m", "weightsmith.runtime.cli"], tmp_path / "ws" / "remote" / "daemon.sock"
+    cmd, sock = [sys.executable, "-m", "foreshock.runtime.cli"], tmp_path / "ws" / "remote" / "daemon.sock"
     p = subprocess.Popen([*cmd, "remote", "box", "--local-port", str(free_port()), "--no-open"], env=env, stdout=subprocess.PIPE, text=True)
     try:
         lines = []
@@ -97,11 +97,11 @@ def test_the_daemon_outlives_the_connection_and_stops_on_request(env, tmp_path):
 
 
 def test_an_option_is_not_a_host():
-    r = subprocess.run([sys.executable, "-m", "weightsmith.runtime.cli", "remote", "--", "-oProxyCommand=x"], capture_output=True, text=True)
+    r = subprocess.run([sys.executable, "-m", "foreshock.runtime.cli", "remote", "--", "-oProxyCommand=x"], capture_output=True, text=True)
     assert r.returncode == 1 and "not a host name" in r.stderr
 
 
 def test_a_path_that_ssh_would_expand_is_refused(env, tmp_path):
-    env["WEIGHTSMITH_HOME"] = str(tmp_path / "${SECRET}")
-    r = subprocess.run([sys.executable, "-m", "weightsmith.runtime.cli", "remote", "box", "--no-open"], env=env, capture_output=True, text=True, timeout=60)
+    env["FORESHOCK_HOME"] = str(tmp_path / "${SECRET}")
+    r = subprocess.run([sys.executable, "-m", "foreshock.runtime.cli", "remote", "box", "--no-open"], env=env, capture_output=True, text=True, timeout=60)
     assert r.returncode == 1 and "cannot forward" in r.stderr

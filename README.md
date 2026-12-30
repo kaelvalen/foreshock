@@ -1,12 +1,12 @@
 <picture>
-  <source media="(prefers-color-scheme: dark)" srcset="web/logo.png">
-  <img src="web/logo-on-light.png" alt="" width="64">
+  <source media="(prefers-color-scheme: dark)" srcset="web/logo.svg">
+  <img src="web/logo-on-light.svg" alt="" width="64">
 </picture>
 
-# Weightsmith
+# Foreshock
 
 Draw a model architecture as a graph, read the PyTorch it generates, and train it on your own GPU. When the loss blows
-up, Weightsmith names the node that broke first.
+up, Foreshock names the node that broke first.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/images/diagnosis-dark.png">
@@ -18,7 +18,7 @@ LayerNorm had already jumped at step 111.
 
 To measure how often the answer is right, [a benchmark](scripts/bench_diagnosis.py) breaks one node on purpose in small
 models: weights scaled up, a learning rate raised 100×, a NaN in one output. The loss failed in 152 of 192 such runs,
-and Weightsmith named the broken node in 145 of them (95%). Recording costs 4% of the step time on GPT-2 small.
+and Foreshock named the broken node in 145 of them (95%). Recording costs 4% of the step time on GPT-2 small.
 [How it works and what it gets wrong](docs/decisions.md#which-node-broke-first)
 
 ## Install
@@ -26,9 +26,9 @@ and Weightsmith named the broken node in 145 of them (95%). Recording costs 4% o
 You need [uv](https://docs.astral.sh/uv/). Training uses an NVIDIA GPU when there is one and the CPU otherwise.
 
 ```bash
-uv tool install --with https://github.com/kaelvalen/weightsmith/releases/download/v0.1.1/trainscope-1.11.0-py3-none-any.whl \
-  https://github.com/kaelvalen/weightsmith/releases/download/v0.1.1/weightsmith_studio-0.1.1-py3-none-any.whl
-weightsmith serve
+uv tool install --with https://github.com/kaelvalen/foreshock/releases/download/v0.1.1/trainscope-1.11.0-py3-none-any.whl \
+  https://github.com/kaelvalen/foreshock/releases/download/v0.1.1/foreshock-0.1.1-py3-none-any.whl
+foreshock serve
 ```
 
 The install downloads PyTorch, which is several gigabytes with its CUDA libraries. Then open <http://127.0.0.1:7860>, go
@@ -38,18 +38,18 @@ fetch their data by themselves; for the others you choose a source in the **Data
 To run from a clone you also need [pnpm](https://pnpm.io/installation) and Node 22 or later:
 
 ```bash
-git clone https://github.com/kaelvalen/weightsmith
-cd weightsmith
+git clone https://github.com/kaelvalen/foreshock
+cd foreshock
 scripts/dev.sh serve
 ```
 
-In a clone, put `uv run` in front of the `weightsmith` commands below.
+In a clone, put `uv run` in front of the `foreshock` commands below.
 
 ## Build the model on a canvas
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/images/canvas-dark.png">
-  <img src="docs/images/canvas-light.png" alt="The Weightsmith canvas: a transformer block with its residual connections, tensor shapes on every edge, and the attention node's parameters open in the inspector">
+  <img src="docs/images/canvas-light.png" alt="The Foreshock canvas: a transformer block with its residual connections, tensor shapes on every edge, and the attention node's parameters open in the inspector">
 </picture>
 
 Shapes are inferred on every connection as you build, so a mismatch shows up on the canvas before anything runs. The
@@ -59,7 +59,7 @@ published for one of them (11 models), the graph matches it exactly.
 ## The code is yours to read
 
 The graph compiles to a plain `model.py`. Each line names the node it came from and the shape it produces, and clicking
-a line selects that node. `weightsmith compile` writes the model, training script and data loader to a directory.
+a line selects that node. `foreshock compile` writes the model, training script and data loader to a directory.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/images/code-dark.png">
@@ -81,16 +81,16 @@ with [goodnight](https://github.com/kaelvalen/goodnight), looking for NaNs, dive
 ## Train on another machine
 
 ```bash
-weightsmith remote user@gpu-box
+foreshock remote user@gpu-box
 ```
 
-This starts Weightsmith on a machine you reach over SSH and opens its canvas in your browser here. Runs go on when the
+This starts Foreshock on a machine you reach over SSH and opens its canvas in your browser here. Runs go on when the
 connection closes. [Details](docs/guide.md#training-on-another-machine)
 
 ## Fine-tune a pretrained model
 
 ```bash
-weightsmith import Qwen/Qwen2.5-1.5B-Instruct
+foreshock import Qwen/Qwen2.5-1.5B-Instruct
 ```
 
 The model opens as a project with its real weights. Add LoRA, press Run, and compare answers with and without the
@@ -100,15 +100,15 @@ and Mamba checkpoints import, and all but Mixtral and GPT-2 can be exported back
 
 ## Limits
 
-Weightsmith is built for one person. The daemon runs training code and has no password: it answers only the browser on
+Foreshock is built for one person. The daemon runs training code and has no password: it answers only the browser on
 the same machine unless you [allow another origin](docs/guide.md#reaching-the-daemon-from-another-machine), and on a
-machine shared with others `weightsmith remote` is the safe way to run it, because its socket is private to you. On
-Windows, PyPI's PyTorch has no GPU support, and Weightsmith has been tested only on Linux. Mamba and mixture-of-experts
+machine shared with others `foreshock remote` is the safe way to run it, because its socket is private to you. On
+Windows, PyPI's PyTorch has no GPU support, and Foreshock has been tested only on Linux. Mamba and mixture-of-experts
 layers run without fused CUDA kernels.
 
 ## Documentation
 
-- [Using Weightsmith](docs/guide.md): the stages, shortcuts, diagnosis and the command line
+- [Using Foreshock](docs/guide.md): the stages, shortcuts, diagnosis and the command line
 - [Architecture](docs/architecture.md): how the graph, validator, code generator and daemon fit together, and how to run the tests
 - [Decisions](docs/decisions.md): why it is built this way, with measurements
 

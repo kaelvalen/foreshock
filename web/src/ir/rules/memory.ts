@@ -1,4 +1,4 @@
-// Mirror of src/weightsmith/core/nodes/memory.py.
+// Mirror of src/foreshock/core/nodes/memory.py.
 
 import { float, lastDim, need, rankAtLeast, seq, type P, type Rules } from "./kit";
 import { INT_DTYPES, ShapeError } from "../shapes";

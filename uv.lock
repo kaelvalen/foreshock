@@ -22,8 +22,8 @@ resolution-markers = [
 
 [manifest]
 members = [
+    "foreshock",
     "trainscope",
-    "weightsmith-studio",
 ]
 
 [[package]]
@@ -1063,6 +1063,106 @@ wheels = [
     { url = "https://files.pythonhosted.org/packages/5e/38/7311ade45b67dc2c2a4f9d1af4c18285f92591235e8c6cab4f9cecd36516/fonttools-4.68.0-cp315-cp315t-win_amd64.whl", hash = "sha256:6aea5cdbc32f5fd202cf8dec053a784b08692f8b1992af80eba32bef82bf84c7", size = 2563334, upload-time = "2026-10-27T16:30:19.883Z" },
     { url = "https://files.pythonhosted.org/packages/8a/ee/fd08713d15bf0f6487a72e415e91ef4a6b52ca96fa8f879533107a41e18d/fonttools-4.68.0-cp315-cp315t-win_arm64.whl", hash = "sha256:b612613f0165f560571c4e372af0ebbb1c4b36067de409922dcea349beb8bb20", size = 2528487, upload-time = "2026-10-27T16:30:22.222Z" },
     { url = "https://files.pythonhosted.org/packages/35/74/4ea331ecc65ba05a58b1e4e8ccd604c8a15565f876dfbf93fc2a2ea2e22b/fonttools-4.68.0-py3-none-any.whl", hash = "sha256:d76f8fdcb6936f5e1045a0c9dd721a4bf11112e60d1e243bfa1d39f06a8b3104", size = 1248357, upload-time = "2026-10-27T16:30:24.389Z" },
+]
+
+[[package]]
+name = "foreshock"
+version = "0.1.1"
+source = { editable = "." }
+dependencies = [
+    { name = "fastapi" },
+    { name = "goodnight" },
+    { name = "jsonschema" },
+    { name = "numpy" },
+    { name = "pyarrow" },
+    { name = "pyyaml" },
+    { name = "torch", version = "2.11.0+cu128", source = { registry = "https://download.pytorch.org/whl/cu128" }, marker = "sys_platform == 'linux' or sys_platform == 'win32'" },
+    { name = "torch", version = "2.15.0", source = { registry = "https://pypi.org/simple" }, marker = "sys_platform != 'linux' and sys_platform != 'win32'" },
+    { name = "trainscope" },
+    { name = "uvicorn", extra = ["standard"] },
+]
+
+[package.optional-dependencies]
+data = [
+    { name = "datasets" },
+    { name = "pandas" },
+    { name = "pillow" },
+]
+hf = [
+    { name = "huggingface-hub" },
+    { name = "safetensors" },
+    { name = "tokenizers" },
+    { name = "transformers" },
+]
+onnx = [
+    { name = "onnx" },
+    { name = "onnxruntime" },
+    { name = "onnxscript" },
+]
+
+[package.dev-dependencies]
+dev = [
+    { name = "accelerate" },
+    { name = "aiofiles" },
+    { name = "httpx" },
+    { name = "huggingface-hub" },
+    { name = "lightning" },
+    { name = "mypy" },
+    { name = "prometheus-client" },
+    { name = "pytest" },
+    { name = "pytest-asyncio" },
+    { name = "pytest-xdist" },
+    { name = "ruff" },
+    { name = "ruptures" },
+    { name = "safetensors" },
+    { name = "tokenizers" },
+    { name = "transformers" },
+    { name = "types-pyyaml" },
+]
+
+[package.metadata]
+requires-dist = [
+    { name = "datasets", marker = "extra == 'data'", specifier = ">=3.0" },
+    { name = "fastapi", specifier = ">=0.115" },
+    { name = "goodnight", specifier = ">=0.1.1" },
+    { name = "huggingface-hub", marker = "extra == 'hf'", specifier = ">=0.25" },
+    { name = "jsonschema", specifier = ">=4.23" },
+    { name = "numpy", specifier = ">=2.0" },
+    { name = "onnx", marker = "extra == 'onnx'", specifier = ">=1.16" },
+    { name = "onnxruntime", marker = "extra == 'onnx'", specifier = ">=1.18" },
+    { name = "onnxscript", marker = "extra == 'onnx'", specifier = ">=0.2" },
+    { name = "pandas", marker = "extra == 'data'", specifier = ">=2.2" },
+    { name = "pillow", marker = "extra == 'data'", specifier = ">=10" },
+    { name = "pyarrow", specifier = ">=17" },
+    { name = "pyyaml", specifier = ">=6.0" },
+    { name = "safetensors", marker = "extra == 'hf'", specifier = ">=0.4" },
+    { name = "tokenizers", marker = "extra == 'hf'", specifier = ">=0.20" },
+    { name = "torch", marker = "sys_platform != 'linux' and sys_platform != 'win32'", specifier = ">=2.8" },
+    { name = "torch", marker = "sys_platform == 'linux' or sys_platform == 'win32'", specifier = ">=2.8", index = "https://download.pytorch.org/whl/cu128" },
+    { name = "trainscope", editable = "trainscope" },
+    { name = "transformers", marker = "extra == 'hf'", specifier = ">=4.45" },
+    { name = "uvicorn", extras = ["standard"], specifier = ">=0.30" },
+]
+provides-extras = ["data", "hf", "onnx"]
+
+[package.metadata.requires-dev]
+dev = [
+    { name = "accelerate", specifier = ">=1.1" },
+    { name = "aiofiles", specifier = ">=23.0" },
+    { name = "httpx", specifier = ">=0.27" },
+    { name = "huggingface-hub", specifier = ">=0.25" },
+    { name = "lightning", specifier = ">=2.0" },
+    { name = "mypy", specifier = ">=1.9" },
+    { name = "prometheus-client", specifier = ">=0.20" },
+    { name = "pytest", specifier = ">=8" },
+    { name = "pytest-asyncio", specifier = ">=0.23" },
+    { name = "pytest-xdist", specifier = ">=3.6" },
+    { name = "ruff", specifier = ">=0.4" },
+    { name = "ruptures", specifier = ">=1.1" },
+    { name = "safetensors", specifier = ">=0.4" },
+    { name = "tokenizers", specifier = ">=0.20" },
+    { name = "transformers", specifier = ">=4.45" },
+    { name = "types-pyyaml", specifier = ">=6.0" },
 ]
 
 [[package]]
@@ -4886,106 +4986,6 @@ wheels = [
     { url = "https://files.pythonhosted.org/packages/2b/bf/3d7c33b8d5e7712a60e0149c017ed50394ec5e8cf72e5cb6a1ffaf11a42d/websockets-17.2-cp315-cp315t-win_amd64.whl", hash = "sha256:315551f4ccedbbf9fd4f7e8bf037a5948c976ade0e919ba5d8f581d465f6f725", size = 218169, upload-time = "2026-10-03T14:56:37.79Z" },
     { url = "https://files.pythonhosted.org/packages/27/57/ab34cc6460c5322e6932750fa5c6c64be89e6ee4e2707d13c4e9d3312b25/websockets-17.2-cp315-cp315t-win_arm64.whl", hash = "sha256:0a6220bdf8d5f11af71251a599092d89ac1d6bfac691c7f5951c5b07953947a0", size = 218089, upload-time = "2026-10-03T14:56:39.427Z" },
     { url = "https://files.pythonhosted.org/packages/8a/58/835cd51934d6780fa586f275b5d9901eead6d81569b4343b3767cdbaae4c/websockets-17.2-py3-none-any.whl", hash = "sha256:6aa59f0ef92e796b2db6f5f26550c4713c0e4036899fadf02f55e2ed4db0b7ae", size = 211883, upload-time = "2026-10-03T14:56:51.898Z" },
-]
-
-[[package]]
-name = "weightsmith-studio"
-version = "0.1.1"
-source = { editable = "." }
-dependencies = [
-    { name = "fastapi" },
-    { name = "goodnight" },
-    { name = "jsonschema" },
-    { name = "numpy" },
-    { name = "pyarrow" },
-    { name = "pyyaml" },
-    { name = "torch", version = "2.11.0+cu128", source = { registry = "https://download.pytorch.org/whl/cu128" }, marker = "sys_platform == 'linux' or sys_platform == 'win32'" },
-    { name = "torch", version = "2.15.0", source = { registry = "https://pypi.org/simple" }, marker = "sys_platform != 'linux' and sys_platform != 'win32'" },
-    { name = "trainscope" },
-    { name = "uvicorn", extra = ["standard"] },
-]
-
-[package.optional-dependencies]
-data = [
-    { name = "datasets" },
-    { name = "pandas" },
-    { name = "pillow" },
-]
-hf = [
-    { name = "huggingface-hub" },
-    { name = "safetensors" },
-    { name = "tokenizers" },
-    { name = "transformers" },
-]
-onnx = [
-    { name = "onnx" },
-    { name = "onnxruntime" },
-    { name = "onnxscript" },
-]
-
-[package.dev-dependencies]
-dev = [
-    { name = "accelerate" },
-    { name = "aiofiles" },
-    { name = "httpx" },
-    { name = "huggingface-hub" },
-    { name = "lightning" },
-    { name = "mypy" },
-    { name = "prometheus-client" },
-    { name = "pytest" },
-    { name = "pytest-asyncio" },
-    { name = "pytest-xdist" },
-    { name = "ruff" },
-    { name = "ruptures" },
-    { name = "safetensors" },
-    { name = "tokenizers" },
-    { name = "transformers" },
-    { name = "types-pyyaml" },
-]
-
-[package.metadata]
-requires-dist = [
-    { name = "datasets", marker = "extra == 'data'", specifier = ">=3.0" },
-    { name = "fastapi", specifier = ">=0.115" },
-    { name = "goodnight", specifier = ">=0.1.1" },
-    { name = "huggingface-hub", marker = "extra == 'hf'", specifier = ">=0.25" },
-    { name = "jsonschema", specifier = ">=4.23" },
-    { name = "numpy", specifier = ">=2.0" },
-    { name = "onnx", marker = "extra == 'onnx'", specifier = ">=1.16" },
-    { name = "onnxruntime", marker = "extra == 'onnx'", specifier = ">=1.18" },
-    { name = "onnxscript", marker = "extra == 'onnx'", specifier = ">=0.2" },
-    { name = "pandas", marker = "extra == 'data'", specifier = ">=2.2" },
-    { name = "pillow", marker = "extra == 'data'", specifier = ">=10" },
-    { name = "pyarrow", specifier = ">=17" },
-    { name = "pyyaml", specifier = ">=6.0" },
-    { name = "safetensors", marker = "extra == 'hf'", specifier = ">=0.4" },
-    { name = "tokenizers", marker = "extra == 'hf'", specifier = ">=0.20" },
-    { name = "torch", marker = "sys_platform != 'linux' and sys_platform != 'win32'", specifier = ">=2.8" },
-    { name = "torch", marker = "sys_platform == 'linux' or sys_platform == 'win32'", specifier = ">=2.8", index = "https://download.pytorch.org/whl/cu128" },
-    { name = "trainscope", editable = "trainscope" },
-    { name = "transformers", marker = "extra == 'hf'", specifier = ">=4.45" },
-    { name = "uvicorn", extras = ["standard"], specifier = ">=0.30" },
-]
-provides-extras = ["data", "hf", "onnx"]
-
-[package.metadata.requires-dev]
-dev = [
-    { name = "accelerate", specifier = ">=1.1" },
-    { name = "aiofiles", specifier = ">=23.0" },
-    { name = "httpx", specifier = ">=0.27" },
-    { name = "huggingface-hub", specifier = ">=0.25" },
-    { name = "lightning", specifier = ">=2.0" },
-    { name = "mypy", specifier = ">=1.9" },
-    { name = "prometheus-client", specifier = ">=0.20" },
-    { name = "pytest", specifier = ">=8" },
-    { name = "pytest-asyncio", specifier = ">=0.23" },
-    { name = "pytest-xdist", specifier = ">=3.6" },
-    { name = "ruff", specifier = ">=0.4" },
-    { name = "ruptures", specifier = ">=1.1" },
-    { name = "safetensors", specifier = ">=0.4" },
-    { name = "tokenizers", specifier = ">=0.20" },
-    { name = "transformers", specifier = ">=4.45" },
-    { name = "types-pyyaml", specifier = ">=6.0" },
 ]
 
 [[package]]

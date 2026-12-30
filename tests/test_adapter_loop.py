@@ -1,4 +1,4 @@
-"""Fact-adapter training inside Weightsmith, end to end on CPU.
+"""Fact-adapter training inside Foreshock, end to end on CPU.
 
 A random Qwen2 (real Qwen tokenizer vocabulary) is imported, LoRA is put on q/v of every
 layer with the base frozen, and the adapter is trained on the two pairs of one fact with
@@ -14,9 +14,9 @@ transformers = pytest.importorskip("transformers")
 
 from fastapi.testclient import TestClient  # noqa: E402
 
-from weightsmith.core import select  # noqa: E402
-from weightsmith.importers import hf  # noqa: E402
-from weightsmith.runtime.server import create_app  # noqa: E402
+from foreshock.core import select  # noqa: E402
+from foreshock.importers import hf  # noqa: E402
+from foreshock.runtime.server import create_app  # noqa: E402
 
 TOKENIZER = "Qwen/Qwen2.5-0.5B-Instruct"
 
@@ -127,7 +127,7 @@ def test_export_hf_folds_lora_into_a_transformers_checkpoint(imported, tmp_path)
 
 
 def test_try_it_answers_the_same_with_the_kv_cache(imported, tmp_path):
-    from weightsmith.runtime import playground
+    from foreshock.runtime import playground
 
     job = fact_job(imported, kappa=1e9)
     with TestClient(create_app(tmp_path / "ws", web_dist=tmp_path / "x")) as c:

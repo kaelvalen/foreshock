@@ -48,14 +48,14 @@ function CanvasInner() {
   const [drag, setDrag] = useState<Record<string, Position>>({});
   const [edgeShapes, setEdgeShapes] = useState(() => {
     try {
-      return localStorage.getItem("weightsmith.edgeshapes") !== "off";
+      return localStorage.getItem("foreshock.edgeshapes") !== "off";
     } catch {
       return true;
     }
   });
   const [minimap, setMinimap] = useState(() => {
     try {
-      return localStorage.getItem("weightsmith.minimap") !== "off";
+      return localStorage.getItem("foreshock.minimap") !== "off";
     } catch {
       return true;
     }
@@ -72,7 +72,7 @@ function CanvasInner() {
     const mm = () =>
       setMinimap((m) => {
         try {
-          localStorage.setItem("weightsmith.minimap", m ? "off" : "on");
+          localStorage.setItem("foreshock.minimap", m ? "off" : "on");
         } catch {
           /* ignore */
         }
@@ -81,7 +81,7 @@ function CanvasInner() {
     const shapes = () =>
       setEdgeShapes((v) => {
         try {
-          localStorage.setItem("weightsmith.edgeshapes", v ? "off" : "on");
+          localStorage.setItem("foreshock.edgeshapes", v ? "off" : "on");
         } catch {
           /* ignore */
         }

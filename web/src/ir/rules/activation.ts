@@ -1,4 +1,4 @@
-// Mirror of src/weightsmith/core/nodes/activation.py.
+// Mirror of src/foreshock/core/nodes/activation.py.
 
 import { channels, float, halve, last, need, rankAtLeast, sameFloat, type Rules } from "./kit";
 import { ShapeError } from "../shapes";

@@ -1,4 +1,4 @@
-// Mirror of src/weightsmith/core/nodes/convolution.py.
+// Mirror of src/foreshock/core/nodes/convolution.py.
 
 import { bias, channels, float, need, rank, type Rules } from "./kit";
 import { ShapeError, convOut, convTransposeOut } from "../shapes";

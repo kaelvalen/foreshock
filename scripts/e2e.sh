@@ -6,7 +6,7 @@ cd "$(dirname "$0")/.."
 PORT=${WS_E2E_PORT:-7899}
 WS=$(mktemp -d)
 [ -n "${WS_SKIP_BUILD:-}" ] || (cd web && pnpm exec vite build >/dev/null)
-WEIGHTSMITH_HOME="$WS" uv run weightsmith serve --port "$PORT" >"$WS/daemon.log" 2>&1 &
+FORESHOCK_HOME="$WS" uv run foreshock serve --port "$PORT" >"$WS/daemon.log" 2>&1 &
 DAEMON=$!
 # `uv run` does not pass the kill on to the daemon: stop its children too, and on Ctrl-C or a timeout
 # as well, or a daemon outlives its deleted workspace (runs posted to it then vanish)

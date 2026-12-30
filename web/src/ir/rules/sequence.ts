@@ -1,4 +1,4 @@
-// Mirror of src/weightsmith/core/nodes/sequence.py.
+// Mirror of src/foreshock/core/nodes/sequence.py.
 
 import { bias, float, lastDim, need, rank, seq, type Ins, type Outs, type P, type Rules } from "./kit";
 import { ShapeError, SymbolEnv } from "../shapes";

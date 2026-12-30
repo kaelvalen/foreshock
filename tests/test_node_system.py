@@ -7,10 +7,10 @@ import pytest
 from conftest import ROOT
 from node_cases import cases
 
-from weightsmith.codegen.blocks import BLOCKS
-from weightsmith.codegen.node_code import module_ctor
-from weightsmith.core.nodes import FAMILIES
-from weightsmith.core.registry import REGISTRY, NodeType, register
+from foreshock.codegen.blocks import BLOCKS
+from foreshock.codegen.node_code import module_ctor
+from foreshock.core.nodes import FAMILIES
+from foreshock.core.registry import REGISTRY, NodeType, register
 
 # resolved by the validator and by emit.py instead of a rule and a template
 GRAPH_LEVEL = {"Subgraph", "PythonModule"}

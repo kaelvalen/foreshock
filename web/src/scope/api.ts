@@ -1,4 +1,4 @@
-// Client for trainscope's run-keyed API. Weightsmith mounts it at daemonBase() + "/api/scope";
+// Client for trainscope's run-keyed API. Foreshock mounts it at daemonBase() + "/api/scope";
 // the standalone trainscope UI at "/api". A run without a recording answers null (empty state).
 import type { GlobalRow, LayerMatrix, RunSummary } from "./types";
 

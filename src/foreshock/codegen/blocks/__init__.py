@@ -1,6 +1,6 @@
 """Source of the classes that generated models are built from, one module per node family.
 
-Only the blocks a graph uses are written into its model.py, so the file runs without Weightsmith
+Only the blocks a graph uses are written into its model.py, so the file runs without Foreshock
 installed. They are plain PyTorch, meant to be read. Parameter names match the registry's `weights`,
 so the analyzer's counts equal what PyTorch builds.
 """

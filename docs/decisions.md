@@ -1,6 +1,6 @@
 # Decisions, additions and limits
 
-What was decided while building Weightsmith, with measurements, and what was left out on purpose.
+What was decided while building Foreshock, with measurements, and what was left out on purpose.
 "The plan" is the original project plan of October 2026, which is in the git history (`docs/plan.md` at `v0.1.0`).
 
 ## Open decisions
@@ -8,7 +8,7 @@ What was decided while building Weightsmith, with measurements, and what was lef
 | Decision | Choice | Rationale |
 | --- | --- | --- |
 | F4 or F5 first? | **F4.** F4 is implemented, F5 is outside the MVP | The core of the differentiation is in F4 and it is much cheaper (the suggested order) |
-| Project name | **Weightsmith** (the repo directory's name) | To change it: `pyproject.toml`, `web/package.json`, the CLI name |
+| Project name | **Foreshock** (the repo directory's name) | To change it: `pyproject.toml`, `web/package.json`, the CLI name |
 | Licence / open source | **MIT**, since 0.1.0 | The same licence as trainscope |
 | Target hardware | **RTX 5060 Laptop, 8 GB** (this machine) | Defaults: `precision: bf16` autocast, `batch_size: 64`. Suggestions on OOM: halve the batch, gradient checkpointing, LoRA/freeze |
 
@@ -24,7 +24,7 @@ What was decided while building Weightsmith, with measurements, and what was lef
 - `Dim` symbols unify across the whole graph (union-find): if `D` is bound to 32 in one place, it is 32 everywhere.
 
 **Codegen**
-- `model.py` is self-contained (it runs without Weightsmith installed): only the building blocks in use (`LoRALinear`, `Attention`, `MLP`…) are written into the file. Every line carries `# node: <id>` and the inferred shape; `model.map.json` maps lines → nodes, so runtime errors land on the right node on the canvas.
+- `model.py` is self-contained (it runs without Foreshock installed): only the building blocks in use (`LoRALinear`, `Attention`, `MLP`…) are written into the file. Every line carries `# node: <id>` and the inferred shape; `model.map.json` maps lines → nodes, so runtime errors land on the right node on the canvas.
 - LoRA is written out explicitly: `self.attn.q_proj = LoRALinear(self.attn.q_proj, r=8, alpha=16)`. Freezing is applied to the base first, then it is wrapped; the LoRA parameters stay trainable.
 - The meta-device smoke test compares the generated code's parameter counts and output shapes with the analyzer's prediction (no memory is allocated).
 - `data.py` is copied into the run folder too (the plan said `model.py + train.py + config.yaml`); it is needed for an export to re-run without the canvas.
@@ -69,7 +69,7 @@ pause/resume/stop/resume-from-checkpoint, ablation, export/merge, NaN classifica
 
 ## Second round: catalogue, templates, parameterised blocks
 
-- **84 node types** (`src/weightsmith/core/nodes/`): Conv1d/2d/3d, ConvTranspose2d, pooling and upsampling, BatchNorm/GroupNorm/InstanceNorm, LSTM/GRU/RNN (`out` and `last` outputs), Mamba, MoE (softmax top-k Mixtral, sigmoid + shared expert Llama 4), CrossAttention, RelativePositionBias, ClassToken, PatchEmbed, sinusoidal positions, tensor ops (Transpose, Permute, Select, Slice, Chunk, Reduce, MatMul, Flatten/Unflatten…), Reparameterize and 12 losses (Contrastive with hard negatives).
+- **84 node types** (`src/foreshock/core/nodes/`): Conv1d/2d/3d, ConvTranspose2d, pooling and upsampling, BatchNorm/GroupNorm/InstanceNorm, LSTM/GRU/RNN (`out` and `last` outputs), Mamba, MoE (softmax top-k Mixtral, sigmoid + shared expert Llama 4), CrossAttention, RelativePositionBias, ClassToken, PatchEmbed, sinusoidal positions, tensor ops (Transpose, Permute, Select, Slice, Chunk, Reduce, MatMul, Flatten/Unflatten…), Reparameterize and 12 losses (Contrastive with hard negatives).
 - **Attention**: GQA, RoPE (llama3/linear scaling), NoPE + temperature, QK-norm (rms/l2), chunked attention, an extra bias input, a padding `mask` input.
 - **Parameterised subgraphs**: `"$C"`, `"$D*4"` inside a block; the instance overrides them with `args`. Inputs to a repeated block beyond the first N are passed as side inputs that stay the same on every repetition (encoder memory, a shared position bias, a padding mask). Code is generated as `class Basic(nn.Module): def __init__(self, C=64)`.
 - **Templates** (`templates.py`): 10 blocks, 17 models. All 11 models with a published count match it exactly: LeNet-5 61,706 · ResNet-18 11,689,512 · ViT-B/16 86,567,656 · BERT-base 109,482,240 · MiniLM-L12 117,653,760 · MPNet 109,486,464 · GPT-2 124,439,808 · Llama 3.2 1B 1,235,814,400 · Qwen2.5-1.5B 1,543,714,304 · Mixtral 8x7B 46,702,792,704 · Mamba-130M 129,135,360.
@@ -129,7 +129,7 @@ from fc1" on an unconnected input, "Add CrossEntropy / MSE after fc2" when there
 (initial weights, source, preview), Training (schedule, optimizer, runtime, KL and gate for
 pretrained models).
 
-**Data preview** (`POST /api/data/preview`, `src/weightsmith/runtime/preview.py`): builds the
+**Data preview** (`POST /api/data/preview`, `src/foreshock/runtime/preview.py`): builds the
 first 512 rows with the run's own `data.py`; returns the fields, the per-sample shape/dtype and a
 summary of the first sample, and checks them against the graph's Inputs and loss targets
 (reshape and cast notes included). On a mismatch, "Set in1 to [32]" fits the Input to the data
@@ -140,7 +140,7 @@ click.
 **Guidance**: an actionable start card on an empty canvas, a hint line that changes with the
 selection, and a concepts + shortcuts page on `?` (or Help in the top bar).
 
-**Node catalogue 84 → 132** (`src/weightsmith/core/nodes/`, `web/src/ir/rules/`):
+**Node catalogue 84 → 132** (`src/foreshock/core/nodes/`, `web/src/ir/rules/`):
 ReLU6, HardTanh, Hardsigmoid, Softsign, learned Swish and PReLU, GumbelSoftmax, Dropout2d;
 Math (abs, exp, log, sqrt, square, sin…), Clamp, Pow, AddConst, Div, Maximum, Minimum, Einsum,
 Cumsum; Stack, Squeeze, Pad, Repeat, TopK, ArgMax, OneHot, Cast, StopGradient, Parameter
@@ -158,7 +158,7 @@ denoiser for MNIST; two MobileNetV2 inverted residual blocks. Both learn on MNIS
 
 ## Fifth round: trainscope recording
 
-Every run is recorded with trainscope (`train.diagnostics`, on by default, profile `weightsmith`:
+Every run is recorded with trainscope (`train.diagnostics`, on by default, profile `foreshock`:
 `minimal` + every layer). The field does not enter the run identity. The recording lives under
 `runs/<id>/scope/`; `module_map.json` turns the first segment of a layer name into a node id.
 
@@ -188,8 +188,8 @@ rewritten in TS under `web/src/scope/`; the same code is the Diagnose tab and th
 library), colours are the `index.css` tokens.
 
 Added to trainscope (backward compatible): `TrainScope(model_config=...)` (the run config that
-comparison diffs; Weightsmith writes the job's train settings, graph hash and data source), the
-`weightsmith` preset, resume continuing the step numbering where it left off (before, it restarted
+comparison diffs; Foreshock writes the job's train settings, graph hash and data source), the
+`foreshock` preset, resume continuing the step numbering where it left off (before, it restarted
 at 0 and repeated steps), and a change-point detector that flags only upward loss shifts by default
 (`direction="both"` keeps the old behaviour; before, a run whose loss was still falling or sat near
 zero was marked as spiked).
@@ -197,7 +197,7 @@ zero was marked as spiked).
 Left out on purpose: drag-to-zoom on Overview, the histogram scrubber in Layers, the clusters'
 common-fate band on the Compare chart (listed as text), a full `runStatus` in Runs (health is read
 from the recording summary: a run that ends finite but 10× above baseline shows as
-"stable/spiked", not "diverged"), adding runs from outside Weightsmith to Runs (project 3).
+"stable/spiked", not "diverged"), adding runs from outside Foreshock to Runs (project 3).
 
 ## Sixth round: a staged interface
 
@@ -213,7 +213,7 @@ showing both side by side was confusing).
 
 ## Seventh round: safety, training at scale, more nodes
 
-- **Daemon**: browser requests from another site are refused (403), over HTTP and WebSocket; CORS only for loopback origins and `WEIGHTSMITH_ALLOW_ORIGINS`. `serve` also refuses host names other than loopback or an IP (DNS rebinding). CLI and scripts send no Origin and are unaffected.
+- **Daemon**: browser requests from another site are refused (403), over HTTP and WebSocket; CORS only for loopback origins and `FORESHOCK_ALLOW_ORIGINS`. `serve` also refuses host names other than loopback or an IP (DNS rebinding). CLI and scripts send no Origin and are unaffected.
 - **Training**: `train.grad_accum` micro-batches per optimizer step (the epoch's last window may be shorter; commands such as checkpoint act only at step boundaries), fused Adam/AdamW when every trained tensor is on CUDA, pinned loader memory and TF32 matmuls on CUDA. `grad_accum` is not in the defaults, so existing run identities stay the same.
 - **Data `tokens`**: next-token windows from a flat token file (nanoGPT's `train.bin`, `uint16` by default) through a memory map; split by position (the tail is validation), so a corpus far larger than memory costs nothing to open.
 - **Nodes 132 → 134**: `DyT` (γ·tanh(αx)+β), `AdaLN` (LN(x)·(1+scale)+shift from a condition, zero-initialised: DiT adaLN-Zero, FiLM). New parameters: `Attention.softcap` (Gemma 2; attention is written out, SDPA has no tanh), `Subgraph.inject` (looped transformer: the original input is added back from the second repeat on), `CrossEntropy.z_loss` (PaLM, over the positions that have a target). Canonical graphs expand defaults, so graphs that use Attention, Subgraph or CrossEntropy get a new hash once.
@@ -228,7 +228,7 @@ showing both side by side was confusing).
 
 ## Eighth round: recent architectures
 
-- **Nodes 134 → 155** (`src/weightsmith/core/nodes/`, `web/src/ir/rules/`, classes in `src/weightsmith/codegen/blocks/`): `GatedDeltaNet` (Qwen3-Next's linear layer; `decay=channel` is Kimi Delta Attention), `ShortConv` (Canon layers, the short conv of Mamba/DeltaNet), `MLAttention` (DeepSeek MLA, Hugging Face weight names, rotate-half RoPE), `DiffAttention`, `WindowAttention` (Swin, shifted windows), `NGramMemory` (DeepSeek Engram: hashed n-gram tables gated by the hidden state), `ProductKeyMemory`, `HyperExpand`/`HyperRead`/`HyperWrite` (mHC, Sinkhorn-projected stream mixing; the streams collapse with `Reduce`), `LayerNorm2d`, `FiLM`, `BitLinear` (b1.58, straight-through), `KeepTopK` (TopK SAEs), `ConvTranspose1d`/`3d`, `Spectrogram` (STFT + HTK mel filters, no torchaudio), `GAT`, `GIN`, `CTC`, `PreferenceLoss` (DPO, IPO, reference-free SimPO).
+- **Nodes 134 → 155** (`src/foreshock/core/nodes/`, `web/src/ir/rules/`, classes in `src/foreshock/codegen/blocks/`): `GatedDeltaNet` (Qwen3-Next's linear layer; `decay=channel` is Kimi Delta Attention), `ShortConv` (Canon layers, the short conv of Mamba/DeltaNet), `MLAttention` (DeepSeek MLA, Hugging Face weight names, rotate-half RoPE), `DiffAttention`, `WindowAttention` (Swin, shifted windows), `NGramMemory` (DeepSeek Engram: hashed n-gram tables gated by the hidden state), `ProductKeyMemory`, `HyperExpand`/`HyperRead`/`HyperWrite` (mHC, Sinkhorn-projected stream mixing; the streams collapse with `Reduce`), `LayerNorm2d`, `FiLM`, `BitLinear` (b1.58, straight-through), `KeepTopK` (TopK SAEs), `ConvTranspose1d`/`3d`, `Spectrogram` (STFT + HTK mel filters, no torchaudio), `GAT`, `GIN`, `CTC`, `PreferenceLoss` (DPO, IPO, reference-free SimPO).
 - **Attention**: `gate` (sigmoid output gate per head or channel, Qiu et al. 2025), `sinks` (gpt-oss: a zero key and value whose logit is learned, so SDPA still runs), `rotary_dim` (partial RoPE), and cross-layer wiring through ports: the optional output `kv` (keys after RoPE, values), the input `shared_kv` (reuse another layer's; `own_kv=false` drops the projections) and `v_first` (value residual, the average of this layer's values and the given ones; fixed 0.5, so no extra weights). Optional *outputs* are new: they exist only when connected, so an Attention without a `kv` edge generates the same call as before and returns one tensor.
 - **Subgraph**: recurrent depth (`repeat_train: [min, max]` drawn per training step, `repeat` at inference; needs `tie_weights`), `grad_last` (truncated backprop through the last k repeats, the rest under `no_grad`), `exit_tol` (stop at inference once a step moves the state by less than that fraction of its norm), and `capacity` (Mixture-of-Depths: a `Linear(D, 1)` router outside the block sends the top share of tokens through it; one B×T×D input and output only). Top-k over the sequence sees later tokens; causal sampling would need Raposo et al.'s predictor, not generated.
 - **MoE** `balance=bias`: DeepSeek-V3's auxiliary-loss-free balancing, a buffer bias on routing only, ±0.001 per step toward even load. **CrossEntropy** `shift`: score logits at t against the target at t + k (multi-token prediction heads).
@@ -258,21 +258,22 @@ showing both side by side was confusing).
 
 ## Remote training
 
-- `weightsmith remote` uses the system's `ssh`, so host aliases, keys and jump hosts come from the user's own configuration. The daemon listens on a Unix socket in a directory with mode 0700: it runs code and has no password, and on a shared GPU machine every user can reach a loopback port.
-- A daemon accepts only the origin it serves (and `WEIGHTSMITH_ALLOW_ORIGINS`). It used to accept every port of the machine, which would have let the page from the remote machine drive the local daemon.
-- One process runs jobs in a workspace, held by a lock file. A second daemon used to mark the first one's live runs as interrupted, and so did `weightsmith train` next to a running daemon.
+- `foreshock remote` uses the system's `ssh`, so host aliases, keys and jump hosts come from the user's own configuration. The daemon listens on a Unix socket in a directory with mode 0700: it runs code and has no password, and on a shared GPU machine every user can reach a loopback port.
+- A daemon accepts only the origin it serves (and `FORESHOCK_ALLOW_ORIGINS`). It used to accept every port of the machine, which would have let the page from the remote machine drive the local daemon.
+- One process runs jobs in a workspace, held by a lock file. A second daemon used to mark the first one's live runs as interrupted, and so did `foreshock train` next to a running daemon.
 - The whole daemon runs on the other machine, canvas included. Copying jobs back and forth would have needed data paths and run folders that mean the same thing on both sides.
 - The daemon outlives the connection; `--stop` ends it.
 
 ## Package
 
-- `weightsmith` on PyPI belongs to another project, so the package is `weightsmith-studio`. The import and the command stay `weightsmith`; a second command called `weightsmith-studio` makes `uvx weightsmith-studio serve` work.
-- The wheels are attached to each GitHub release, and `weightsmith remote` installs from there, so neither depends on PyPI.
+- The project was called Weightsmith until 0.1.0. That name on PyPI belongs to a tool for transforming network weights, close enough to be mistaken for this one. A foreshock is the small tremor before the main earthquake: here, the layer that goes wrong before the loss does.
+- A workspace in `~/.weightsmith` is used where it is, unless `~/.foreshock` exists. Nothing is moved, so 0.1.0 can still open it. The environment variables changed from `WEIGHTSMITH_*` to `FORESHOCK_*`.
+- The wheels are attached to each GitHub release, and `foreshock remote` installs from there, so neither depends on PyPI.
 - `scripts/build_wheel.sh` builds the canvas into the wheel and fails if it is missing. A clone keeps serving `web/dist`.
 
 ## goodnight before a long run
 
-- goodnight comes from PyPI (0.1.1 or later): Weightsmith runs its command and reads its JSON report. 0.1.0 could name uninitialised memory as the origin of a NaN.
+- goodnight comes from PyPI (0.1.1 or later): Foreshock runs its command and reads its JSON report. 0.1.0 could name uninitialised memory as the origin of a NaN.
 - The check compiles the job into a temporary folder with trainscope and the node profiler off. trainscope writes through Arrow, which goodnight's file protection cannot redirect, so goodnight would call the whole check void.
 - `train.py` stops at a NaN loss, except under goodnight (`GOODNIGHT_PROBE`): the early exit read as "SystemExit: exit code 2" and hid the node where the NaN began.
 - "Code that never ran" is shown only for `model.py`. In `train.py` it lists the template's options this job does not use.

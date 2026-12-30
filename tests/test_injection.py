@@ -8,8 +8,8 @@ import tokenize
 import pytest
 from node_cases import cases
 
-from weightsmith.codegen.emit import CodegenError, compile_graph
-from weightsmith.core.registry import REGISTRY
+from foreshock.codegen.emit import CodegenError, compile_graph
+from foreshock.core.registry import REGISTRY
 
 EVIL = "print('owned')"
 

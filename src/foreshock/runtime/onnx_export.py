@@ -1,6 +1,6 @@
-"""Standalone ONNX export for Weightsmith graphs and trained runs.
+"""Standalone ONNX export for Foreshock graphs and trained runs.
 
-Exports any valid Weightsmith graph (or a trained run from the experiment
+Exports any valid Foreshock graph (or a trained run from the experiment
 store, optionally folding LoRA adapters) to a standard ``.onnx`` file with
 dynamic symbolic axes. When ``onnx`` and/or ``onnxruntime`` are installed,
 validates the exported model and checks numerical parity against PyTorch.
@@ -18,10 +18,10 @@ from typing import Any
 import torch
 from torch import nn
 
-from weightsmith.codegen.emit import compile_graph
-from weightsmith.codegen.project import _load_module
-from weightsmith.core import ir, pynode, validate
-from weightsmith.core.registry import expand_defaults
+from foreshock.codegen.emit import compile_graph
+from foreshock.codegen.project import _load_module
+from foreshock.core import ir, pynode, validate
+from foreshock.core.registry import expand_defaults
 
 from .jobs import merge_adapters
 from .store import Store
@@ -37,7 +37,7 @@ _DTYPE_MAP = {
 
 
 class _OnnxWrapper(nn.Module):
-    """Adapts Weightsmith's dict-returning ``Model`` to positional tensor outputs."""
+    """Adapts Foreshock's dict-returning ``Model`` to positional tensor outputs."""
 
     def __init__(self, model: nn.Module, output_names: list[str]):
         super().__init__()
@@ -185,7 +185,7 @@ def export_graph_onnx(
     atol: float = 1e-4,
     verify: bool = True,
 ) -> dict[str, Any]:
-    """Export a Weightsmith graph (optionally with weights) to an ONNX file."""
+    """Export a Foreshock graph (optionally with weights) to an ONNX file."""
     model, analysis = _build_model_from_graph(graph, state_dict=state_dict)
     input_names, sample_args, dynamic_axes = _sample_inputs(
         graph, analysis, batch_size=batch_size, seq_len=seq_len

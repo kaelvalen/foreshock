@@ -1,4 +1,4 @@
-name: Publish weightsmith-studio to PyPI
+name: Publish foreshock to PyPI
 
 on:
   push:

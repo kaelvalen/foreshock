@@ -1,4 +1,4 @@
-// Mirror of src/weightsmith/core/nodes/math.py.
+// Mirror of src/foreshock/core/nodes/math.py.
 
 import { binary, broadcast, float, mod, need, rankAtLeast, same, sameFloat, type Ins, type Outs, type P, type Rules } from "./kit";
 import { ShapeError, SymbolEnv, fmtShape } from "../shapes";

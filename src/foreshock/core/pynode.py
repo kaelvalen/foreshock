@@ -16,7 +16,7 @@ tensors, so no memory is allocated and no weights are initialised.
 
 Code is statically checked with an AST allowlist before execution and runs in
 an isolated worker process with restricted builtins, core-dump limits,
-and a per-request wall-clock timeout. Set ``WEIGHTSMITH_UNSAFE_PYTHON_NODE=1``
+and a per-request wall-clock timeout. Set ``FORESHOCK_UNSAFE_PYTHON_NODE=1``
 (or ``SandboxBridge(allow_unsafe=True)``) to opt out of the static and builtin
 restrictions for trusted local scripts.
 """
@@ -348,7 +348,7 @@ class SandboxBridge:
     def __init__(self, timeout: float = TIMEOUT_S, allow_unsafe: bool | None = None):
         self.timeout = timeout
         self.allow_unsafe = (
-            os.environ.get("WEIGHTSMITH_UNSAFE_PYTHON_NODE") == "1"
+            os.environ.get("FORESHOCK_UNSAFE_PYTHON_NODE") == "1"
             if allow_unsafe is None
             else allow_unsafe
         )

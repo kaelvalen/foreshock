@@ -7,10 +7,10 @@ import torch
 import torch.nn.functional as F
 from node_cases import cases
 
-from weightsmith.codegen.blocks import BLOCKS
-from weightsmith.codegen.node_code import forward_expr, loss_expr
-from weightsmith.core.registry import REGISTRY, expand_defaults
-from weightsmith.core.validate import analyze
+from foreshock.codegen.blocks import BLOCKS
+from foreshock.codegen.node_code import forward_expr, loss_expr
+from foreshock.core.registry import REGISTRY, expand_defaults
+from foreshock.core.validate import analyze
 
 
 def make(block, *args, **kw):

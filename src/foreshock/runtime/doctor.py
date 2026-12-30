@@ -1,4 +1,4 @@
-"""Environment diagnostic report for ``weightsmith doctor``."""
+"""Environment diagnostic report for ``foreshock doctor``."""
 
 from __future__ import annotations
 
@@ -11,7 +11,7 @@ import sys
 from pathlib import Path
 from typing import Any
 
-from weightsmith import __version__
+from foreshock import __version__
 
 from .store import Store
 
@@ -141,7 +141,7 @@ def collect_report(workspace: Path | None = None) -> dict[str, Any]:
     }
     torch_info = _torch_info()
     ws_info = _workspace_info(workspace)
-    unsafe_pynode = os.environ.get("WEIGHTSMITH_UNSAFE_PYTHON_NODE") == "1"
+    unsafe_pynode = os.environ.get("FORESHOCK_UNSAFE_PYTHON_NODE") == "1"
 
     tools = {name: shutil.which(name) for name in ("uv", "node", "pnpm", "git")}
 
@@ -159,11 +159,11 @@ def collect_report(workspace: Path | None = None) -> dict[str, Any]:
     if ws_info["free_gb"] is not None and ws_info["free_gb"] < MIN_FREE_GB:
         warnings.append(f"low disk space in workspace: {ws_info['free_gb']:.2f} GB free")
     if unsafe_pynode:
-        warnings.append("WEIGHTSMITH_UNSAFE_PYTHON_NODE=1 is set (PythonNode AST/builtin sandbox disabled)")
+        warnings.append("FORESHOCK_UNSAFE_PYTHON_NODE=1 is set (PythonNode AST/builtin sandbox disabled)")
 
     return {
         "ok": len(errors) == 0,
-        "weightsmith_version": __version__,
+        "foreshock_version": __version__,
         "python": {
             "version": sys.version.split()[0],
             "executable": sys.executable,
@@ -189,7 +189,7 @@ def format_report(report: dict[str, Any]) -> str:
     py = report["python"]
     plat = report["platform"]
     lines.append(
-        f"weightsmith {report['weightsmith_version']}, Python {py['version']}, "
+        f"foreshock {report['foreshock_version']}, Python {py['version']}, "
         f"{plat['system']} {plat['machine']}"
     )
 

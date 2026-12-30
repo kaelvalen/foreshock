@@ -1,5 +1,5 @@
 // The standalone trainscope UI (`trainscope ui`, shipped in the PyPI wheel): the same Diagnose
-// view Weightsmith shows, over the runs a trainscope server lists, without the canvas.
+// view Foreshock shows, over the runs a trainscope server lists, without the canvas.
 import { StrictMode, useEffect, useState } from "react";
 import { createRoot } from "react-dom/client";
 import "../index.css";

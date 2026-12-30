@@ -186,7 +186,7 @@ RunLister = Callable[[], list[tuple[str, Path]]]
 def make_router(resolve: RunResolver, list_runs: RunLister) -> APIRouter:
     """The trainscope HTTP/WebSocket API, with every run addressed by key.
 
-    The bundled UI mounts it under ``/api``; Weightsmith mounts it under
+    The bundled UI mounts it under ``/api``; Foreshock mounts it under
     ``/api/scope`` with its own run ids as keys.
     """
     router = APIRouter()

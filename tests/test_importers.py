@@ -1,7 +1,7 @@
 """Import tiny random Hugging Face models and check the generated code reproduces transformers.
 
 Every family the importer supports: the graph comes from config.json, the weights from
-safetensors, and the forward pass of Weightsmith's model.py must match transformers'.
+safetensors, and the forward pass of Foreshock's model.py must match transformers'.
 """
 
 import importlib.util
@@ -11,9 +11,9 @@ import torch
 
 transformers = pytest.importorskip("transformers")
 
-from weightsmith.codegen.emit import compile_graph  # noqa: E402
-from weightsmith.core import validate  # noqa: E402
-from weightsmith.importers import hf  # noqa: E402
+from foreshock.codegen.emit import compile_graph  # noqa: E402
+from foreshock.core import validate  # noqa: E402
+from foreshock.importers import hf  # noqa: E402
 
 LLAMA3 = {"rope_type": "llama3", "factor": 8.0, "low_freq_factor": 1.0, "high_freq_factor": 4.0, "original_max_position_embeddings": 16}
 
@@ -77,7 +77,7 @@ def test_import_reproduces_transformers(family, tmp_path):
     from safetensors import safe_open
 
     with safe_open(res["weights"], "pt") as f:
-        aliases = json.loads(f.metadata().get("weightsmith_aliases", "{}"))
+        aliases = json.loads(f.metadata().get("foreshock_aliases", "{}"))
     for k, v in aliases.items():
         state[k] = state[v]
     missing, unexpected = model.load_state_dict(state, strict=False)
@@ -129,7 +129,7 @@ def test_export_round_trips_through_transformers(family, tmp_path):
 
     state = load_file(res["weights"])
     with safe_open(res["weights"], "pt") as f:  # a tied tensor is saved once; the others are aliases
-        for k, v in json.loads(f.metadata().get("weightsmith_aliases", "{}")).items():
+        for k, v in json.loads(f.metadata().get("foreshock_aliases", "{}")).items():
             state[k] = state[v]
     names = hf.export_names(src)
     changed_ws = next(k for k in sorted(state) if "norm" in k or "LayerNorm" in k or "emb_norm" in k)

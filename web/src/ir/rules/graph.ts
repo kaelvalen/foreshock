@@ -1,4 +1,4 @@
-// Mirror of src/weightsmith/core/nodes/graph.py.
+// Mirror of src/foreshock/core/nodes/graph.py.
 
 import { float, lastDim, need, rank, type Ins, type P, type Rules } from "./kit";
 import { ShapeError, SymbolEnv, fmtShape, type TensorType } from "../shapes";

@@ -1,13 +1,13 @@
 # Importing from Hugging Face
 
 ```bash
-weightsmith import Qwen/Qwen2.5-1.5B-Instruct          # repo id or a local directory
+foreshock import Qwen/Qwen2.5-1.5B-Instruct          # repo id or a local directory
 ```
 
 or **Projects → Import a pretrained model** in the canvas. The model becomes a project: its
 graph is built from `config.json` with the same templates the library offers, and its
-safetensors weights are converted to Weightsmith's parameter names under
-`~/.weightsmith/weights/<name>/weights.safetensors`. The project's job starts from those
+safetensors weights are converted to Foreshock's parameter names under
+`~/.foreshock/weights/<name>/weights.safetensors`. The project's job starts from those
 weights (`init.weights`), so adding LoRA and pressing Run fine-tunes the real model.
 
 | Family (`model_type`) | Notes |
@@ -27,7 +27,7 @@ correlation 0.99989 in bf16, greedy answer "Paris." to "What is the capital of F
 ## Back to Hugging Face
 
 ```bash
-weightsmith export-hf <run id> -o ./tuned      # or Runs > Export to HF
+foreshock export-hf <run id> -o ./tuned      # or Runs > Export to HF
 ```
 
 writes `model.safetensors` + the source's `config.json` and tokenizer files, LoRA folded into
@@ -42,4 +42,4 @@ transformers.
 Not supported, by design: RoPE variants other than llama3/linear, Gemma-style 4-norm sandwich
 blocks, sliding-window attention (Mistral's window is ignored;
 exact for sequences shorter than the window), vision towers. Adding a family is a builder
-and a key map in `src/weightsmith/importers/hf.py`, plus a case in the equivalence test.
+and a key map in `src/foreshock/importers/hf.py`, plus a case in the equivalence test.

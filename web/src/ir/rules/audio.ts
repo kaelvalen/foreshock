@@ -1,4 +1,4 @@
-// Mirror of src/weightsmith/core/nodes/audio.py.
+// Mirror of src/foreshock/core/nodes/audio.py.
 
 import { float, need, rank, type Rules } from "./kit";
 

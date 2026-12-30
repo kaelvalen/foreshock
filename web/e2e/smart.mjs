@@ -77,7 +77,7 @@ await stage(page, "Model");
 await page.locator(".react-flow__pane").click({ position: { x: 5, y: 5 } });
 await page.keyboard.press("?");
 await page.waitForTimeout(300);
-check(await page.getByText("How Weightsmith works").count() > 0, "? opens the help page");
+check(await page.getByText("How Foreshock works").count() > 0, "? opens the help page");
 await page.keyboard.press("Escape");
 
 check(errors.length === 0, `no page errors${errors.length ? ": " + errors.join(" | ") : ""}`);

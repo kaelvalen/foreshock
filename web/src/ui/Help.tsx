@@ -1,4 +1,4 @@
-// What Weightsmith is, how to use it, and every shortcut: one page, opened with "?".
+// What Foreshock is, how to use it, and every shortcut: one page, opened with "?".
 
 import { isMac, shortcut } from "./keys";
 import { Modal } from "./Modal";
@@ -28,7 +28,7 @@ export function Help({ onClose }: { onClose: () => void }) {
     ["?", "this page"],
   ];
   return (
-    <Modal title="How Weightsmith works" onClose={onClose} width={640} top={48}>
+    <Modal title="How Foreshock works" onClose={onClose} width={640} top={48}>
       <div className="grid gap-6 px-4 pb-4 sm:grid-cols-[1fr_220px]">
         <ol className="m-0 flex list-none flex-col gap-3 p-0">
           {steps.map(([h, t], i) => (

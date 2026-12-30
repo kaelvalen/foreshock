@@ -3,12 +3,13 @@
 import io
 import time
 import zipfile
+from pathlib import Path
 
 import pytest
 from conftest import tiny_classifier
 from fastapi.testclient import TestClient
 
-from weightsmith.runtime.server import create_app
+from foreshock.runtime.server import create_app
 
 
 @pytest.fixture
@@ -172,7 +173,7 @@ def test_runs_without_trainscope(tmp_path):
     import subprocess
     import sys
 
-    from weightsmith.codegen.project import write_run
+    from foreshock.codegen.project import write_run
 
     out = tmp_path / "export"
     write_run(tiny_classifier(), out)
@@ -291,7 +292,7 @@ def test_training_survives_a_trainscope_failure(tmp_path):
     import subprocess
     import sys
 
-    from weightsmith.codegen.project import write_run
+    from foreshock.codegen.project import write_run
 
     out = tmp_path / "export"
     write_run(tiny_classifier(), out)
@@ -302,16 +303,16 @@ def test_training_survives_a_trainscope_failure(tmp_path):
 
 
 def test_other_sites_cannot_drive_the_daemon(tmp_path, monkeypatch):
-    from weightsmith.runtime.server import _host_ok
+    from foreshock.runtime.server import _host_ok
 
-    monkeypatch.setenv("WEIGHTSMITH_ALLOW_ORIGINS", "https://lab.example")
+    monkeypatch.setenv("FORESHOCK_ALLOW_ORIGINS", "https://lab.example")
     with TestClient(create_app(tmp_path / "ws", web_dist=tmp_path / "nodist")) as c:
         evil = {"origin": "https://evil.example"}
         assert c.post("/api/runs", json={}, headers=evil).status_code == 403
         assert c.get("/api/projects", headers=evil).status_code == 403
         assert c.options("/api/runs", headers={**evil, "access-control-request-method": "POST"}).status_code == 403
         assert c.get("/api/health", headers={"origin": "null"}).status_code == 403
-        # another port of this machine may be a page from a machine behind `weightsmith remote`
+        # another port of this machine may be a page from a machine behind `foreshock remote`
         assert c.post("/api/runs", json={}, headers={"origin": "http://127.0.0.1:7870"}).status_code == 403
         for ok in ("http://testserver", "https://lab.example"):
             assert c.get("/api/health", headers={"origin": ok}).status_code == 200, ok
@@ -326,12 +327,24 @@ def test_other_sites_cannot_drive_the_daemon(tmp_path, monkeypatch):
         assert c.get("/api/health").status_code == 403
 
 
+def test_a_workspace_from_before_the_rename_stays_in_use(tmp_path, monkeypatch):
+    from foreshock.runtime.store import Store
+
+    monkeypatch.delenv("FORESHOCK_HOME", raising=False)
+    monkeypatch.setattr(Path, "home", lambda: tmp_path)
+    assert Store().root == tmp_path / ".foreshock"
+    (tmp_path / ".foreshock").rename(tmp_path / ".weightsmith")
+    (tmp_path / ".weightsmith" / "foreshock.db").rename(tmp_path / ".weightsmith" / "weightsmith.db")
+    assert Store().root == tmp_path / ".weightsmith"
+    assert not (tmp_path / ".weightsmith" / "foreshock.db").exists()
+
+
 def test_a_second_process_leaves_the_first_ones_runs_alone(tmp_path):
     import asyncio
 
-    from weightsmith.core import pynode
-    from weightsmith.runtime.jobs import JobManager
-    from weightsmith.runtime.store import Store
+    from foreshock.core import pynode
+    from foreshock.runtime.jobs import JobManager
+    from foreshock.runtime.store import Store
 
     first, second = Store(tmp_path), Store(tmp_path)
     assert first.claim() and first.claim() and not second.claim()
@@ -439,8 +452,8 @@ def test_daemon_exits_on_sigterm_after_a_page_left_its_status_stream(tmp_path):
     with socket.socket() as s:
         s.bind(("127.0.0.1", 0))
         port = s.getsockname()[1]
-    exe = Path(sys.executable).with_name("weightsmith")
-    p = subprocess.Popen([str(exe), "serve", "--port", str(port)], env={**os.environ, "WEIGHTSMITH_HOME": str(tmp_path)},
+    exe = Path(sys.executable).with_name("foreshock")
+    p = subprocess.Popen([str(exe), "serve", "--port", str(port)], env={**os.environ, "FORESHOCK_HOME": str(tmp_path)},
                          stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     try:
         for _ in range(100):

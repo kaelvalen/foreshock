@@ -1,5 +1,5 @@
 // Checks and shape rules that several node families share. Mirror of
-// src/weightsmith/core/nodes/_checks.py.
+// src/foreshock/core/nodes/_checks.py.
 
 import { dimDiv, FLOAT_DTYPES, ShapeError, SymbolEnv, TensorType, fmtShape } from "../shapes";
 

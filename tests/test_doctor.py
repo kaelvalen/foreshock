@@ -1,6 +1,6 @@
 import json
 
-from weightsmith.runtime import cli, doctor
+from foreshock.runtime import cli, doctor
 
 
 def test_collect_report_and_format(tmp_path):
@@ -31,7 +31,7 @@ def test_cli_doctor_json_and_text(tmp_path, capsys):
 
 
 def test_doctor_warns_on_unsafe_pynode_env(tmp_path, monkeypatch):
-    monkeypatch.setenv("WEIGHTSMITH_UNSAFE_PYTHON_NODE", "1")
+    monkeypatch.setenv("FORESHOCK_UNSAFE_PYTHON_NODE", "1")
     report = doctor.collect_report(tmp_path)
     assert report["sandbox"]["unsafe_override"] is True
-    assert any("WEIGHTSMITH_UNSAFE_PYTHON_NODE=1" in w for w in report["warnings"])
+    assert any("FORESHOCK_UNSAFE_PYTHON_NODE=1" in w for w in report["warnings"])

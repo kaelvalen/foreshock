@@ -51,7 +51,7 @@ function ProjectCard({ c, current }: { c: Card; current: boolean }) {
   const exportJson = async () => {
     const p = await api.project(c.slug);
     const url = URL.createObjectURL(new Blob([JSON.stringify(p, null, 2)], { type: "application/json" }));
-    const a = Object.assign(document.createElement("a"), { href: url, download: `${c.slug}.weightsmith.json` });
+    const a = Object.assign(document.createElement("a"), { href: url, download: `${c.slug}.foreshock.json` });
     a.click();
     URL.revokeObjectURL(url);
   };
@@ -203,7 +203,7 @@ function DaemonRow() {
       >
         Connect
       </button>
-      <span>For a GPU on another machine, run weightsmith remote user@machine in a terminal; it opens that machine's canvas. A daemon at another address must list this page in WEIGHTSMITH_ALLOW_ORIGINS.</span>
+      <span>For a GPU on another machine, run foreshock remote user@machine in a terminal; it opens that machine's canvas. A daemon at another address must list this page in FORESHOCK_ALLOW_ORIGINS.</span>
     </div>
   );
 }
@@ -236,7 +236,7 @@ export function ProjectsView() {
           <div className="min-w-0 flex-1">
             <h1 className="m-0 text-project font-medium leading-8">Projects</h1>
             <p className="m-0 text-small text-muted">
-              {daemon === "offline" ? "Daemon offline: start it with weightsmith serve to list saved projects." : `${projects.length} in ${"~/.weightsmith"}`}
+              {daemon === "offline" ? "Daemon offline: start it with foreshock serve to list saved projects." : `${projects.length} in ${"~/.foreshock"}`}
             </p>
           </div>
           <div className="w-56">

@@ -4,7 +4,7 @@ from pathlib import Path
 
 import pytest
 
-from weightsmith.core import ir
+from foreshock.core import ir
 
 ROOT = Path(__file__).resolve().parents[1]
 EXAMPLES = ROOT / "examples"

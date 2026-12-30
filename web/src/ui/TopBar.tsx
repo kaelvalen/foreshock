@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { daemonBase } from "../api/client";
-import logoUrl from "../../logo.png";
+import { Logo } from "./Logo";
 import { Select } from "./Select";
 import { useIssues, useStore } from "../state/store";
 import { Field } from "./Inspector";
@@ -15,7 +15,7 @@ function DaemonBadge({ daemon }: { daemon: "unknown" | "online" | "offline" }) {
   const where = daemonBase() || location.host;
   const ws = health?.workspace_label ?? health?.workspace;
   const gone = online && health?.workspace_exists === false;
-  // the default workspace stays quiet; any other one is named, since runs there are not in ~/.weightsmith
+  // the default workspace stays quiet; any other one is named, since runs there are not in ~/.foreshock
   const named = online && ws && health?.workspace_default === false;
   return (
     <span
@@ -23,7 +23,7 @@ function DaemonBadge({ daemon }: { daemon: "unknown" | "online" | "offline" }) {
       style={gone ? { color: "var(--error)" } : undefined}
       title={
         !online
-          ? "start it with: weightsmith serve"
+          ? "start it with: foreshock serve"
           : gone
             ? `Connected to ${where}, but its workspace ${ws} no longer exists: runs cannot be saved. Restart the daemon.`
             : `Connected to ${where}; runs and projects are saved in ${ws ?? "its workspace"}`
@@ -124,8 +124,8 @@ export function TopBar() {
     return (
       <header className="flex h-10 shrink-0 items-center gap-4 border-b border-line bg-surface px-4">
         <span className="flex items-center gap-2 font-medium">
-          <img src={logoUrl} alt="Weightsmith" className="h-5 w-5 object-contain [filter:var(--logo-filter)]" />
-          Weightsmith
+          <Logo className="h-6 w-6" />
+          Foreshock
         </span>
         <div className="ml-auto flex items-center gap-2.5">
           <DaemonBadge daemon={daemon} />
@@ -142,9 +142,9 @@ export function TopBar() {
       <button
         className="flex shrink-0 items-center !border-0 !bg-transparent !p-0"
         onClick={() => setView("projects")}
-        title="Weightsmith Projects"
+        title="Foreshock Projects"
       >
-        <img src={logoUrl} alt="Weightsmith" className="h-5 w-5 object-contain [filter:var(--logo-filter)]" />
+        <Logo className="h-6 w-6" />
       </button>
       <div
         className="min-w-[180px] shrink-0 text-project leading-6 font-medium [&_input]:h-8! [&_input:not(:focus)]:border-transparent! [&_input]:px-0!"
@@ -169,7 +169,7 @@ export function TopBar() {
           {shortcut("K")}
         </button>
         <ThemeButton />
-        <button className="link !text-[13px] px-1" onClick={() => window.dispatchEvent(new CustomEvent("ws:help"))} title="How Weightsmith works (?)">
+        <button className="link !text-[13px] px-1" onClick={() => window.dispatchEvent(new CustomEvent("ws:help"))} title="How Foreshock works (?)">
           Help
         </button>
         {errors > 0 && <span className="text-small text-error">{errors} error{errors > 1 ? "s" : ""}</span>}

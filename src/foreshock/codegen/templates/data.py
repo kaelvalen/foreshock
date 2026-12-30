@@ -1,6 +1,6 @@
 """Data pipeline: source → preprocessing → train/val split.
 
-Copied verbatim into every run folder by Weightsmith; it only depends on
+Copied verbatim into every run folder by Foreshock; it only depends on
 PyTorch and NumPy (plus pandas/pyarrow, Pillow or `datasets` for those sources).
 
 Every sample is a dict of tensors keyed by dataset field (x, y, ...). Model
@@ -22,7 +22,7 @@ import numpy as np
 import torch
 from torch.utils.data import Dataset, Subset
 
-CACHE = Path(os.environ.get("WEIGHTSMITH_CACHE", Path.home() / ".cache" / "weightsmith"))
+CACHE = Path(os.environ.get("FORESHOCK_CACHE", Path.home() / ".cache" / "foreshock"))
 
 MNIST_MIRROR = "https://ossci-datasets.s3.amazonaws.com/mnist/"
 MNIST_FILES = {

@@ -1,4 +1,4 @@
-// Mirror of src/weightsmith/core/nodes/embedding.py.
+// Mirror of src/foreshock/core/nodes/embedding.py.
 
 import { channels, float, lastDim, need, rank, rankAtLeast, type P, type Rules } from "./kit";
 import { INT_DTYPES, ShapeError, convOut, dimAdd, dimMul, fmtShape } from "../shapes";

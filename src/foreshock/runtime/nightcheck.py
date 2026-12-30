@@ -17,7 +17,7 @@ import tempfile
 from pathlib import Path
 from typing import Any
 
-from weightsmith.codegen import project as codegen
+from foreshock.codegen import project as codegen
 
 BUDGET = "5m"
 _MODEL_LINE = re.compile(r"\bmodel\.py:(\d+)")
@@ -56,7 +56,7 @@ async def run(job: dict[str, Any], steps: int | None, env: dict[str, str], pytho
     job = codegen.normalize_job(job)
     # trainscope writes through Arrow, past goodnight's file protection; the node profiler only costs time here
     job["train"]["diagnostics"] = {"trainscope": False, "node_profile": False}
-    top = Path(tempfile.mkdtemp(prefix="weightsmith-check-"))
+    top = Path(tempfile.mkdtemp(prefix="foreshock-check-"))
     proc = None
     try:
         d = top / "job"

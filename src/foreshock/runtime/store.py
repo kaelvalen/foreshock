@@ -1,8 +1,8 @@
 """Experiment store: SQLite for run records, the file system for everything else.
 
-Layout under the workspace (default ~/.weightsmith, override WEIGHTSMITH_HOME)::
+Layout under the workspace (default ~/.foreshock, override FORESHOCK_HOME)::
 
-    weightsmith.db
+    foreshock.db
     projects/<slug>.json          project file: variants (graph IR each) + job defaults
     runs/<run id>/                job.json, model.py, train.py, data.py, config.yaml,
                                   events.jsonl, checkpoints/, model.pt, adapters.pt
@@ -53,8 +53,13 @@ create index if not exists runs_project on runs(project);
 STATUSES = ("queued", "preparing", "running", "paused", "completed", "rejected", "stopped", "failed", "interrupted")
 
 
+def default_root() -> Path:
+    new, old = Path.home() / ".foreshock", Path.home() / ".weightsmith"  # Foreshock was Weightsmith until 0.1.1
+    return old if old.exists() and not new.exists() else new
+
+
 def workspace_root() -> Path:
-    return Path(os.environ.get("WEIGHTSMITH_HOME", Path.home() / ".weightsmith")).expanduser()
+    return Path(os.environ.get("FORESHOCK_HOME") or default_root()).expanduser()
 
 
 def run_id(graph_hash: str, config_hash: str, data_hash: str, seed: int | str) -> str:
@@ -72,7 +77,8 @@ class Store:
         (self.root / "projects").mkdir(parents=True, exist_ok=True)
         (self.root / "runs").mkdir(parents=True, exist_ok=True)
         self._lock = threading.RLock()
-        self.db = sqlite3.connect(self.root / "weightsmith.db", check_same_thread=False)
+        old = self.root / "weightsmith.db"  # a workspace from before 0.1.1
+        self.db = sqlite3.connect(old if old.exists() else self.root / "foreshock.db", check_same_thread=False)
         self.db.row_factory = sqlite3.Row
         self.db.executescript(SCHEMA)
 

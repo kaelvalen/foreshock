@@ -1,6 +1,6 @@
 import copy
 
-from weightsmith.core import validate
+from foreshock.core import validate
 
 
 def codes(a):
