@@ -379,11 +379,15 @@ def test_budget_estimate_uses_data_length_for_S_symbol(tmp_path):
     assert res["ok"] and res["dims"]["S"] == 64
 
 
-def test_gated_deltanet_warns_once_when_fla_unavailable():
+def test_gated_deltanet_warns_once_when_fla_unavailable(monkeypatch):
+    import sys
     import warnings
 
     if not torch.cuda.is_available():
         pytest.skip("CUDA required to exercise fla dispatch path")
+    monkeypatch.setitem(sys.modules, "fla", None)
+    monkeypatch.setitem(sys.modules, "fla.ops", None)
+    monkeypatch.setitem(sys.modules, "fla.ops.gated_delta_rule", None)
     ns = _block("GatedDeltaNet")
     cls = ns["GatedDeltaNet"]
     cls._fla_warned = False
@@ -397,3 +401,39 @@ def test_gated_deltanet_warns_once_when_fla_unavailable():
     assert y1.shape == (1, 8, 16) and torch.allclose(y1, y2)
     fla_warns = [w for w in caught if "fla fast path unavailable" in str(w.message)]
     assert len(fla_warns) == 1
+
+
+def test_weight_tied_embedding_initializes_near_log_vocab(tmp_path):
+    """nn.Embedding default N(0, 1) explodes weight-tied RMSNorm -> lm_head logits (~88 loss for V=8192).
+    Generated Embedding nodes must init with std=0.02 so step-0 cross-entropy starts near ln(V)."""
+    import math
+
+    g = {
+        "schema": 1,
+        "name": "tied_init",
+        "nodes": [
+            {"id": "x", "type": "Input", "params": {"shape": ["B", "S"], "dtype": "i64", "field": "x"}},
+            {"id": "emb", "type": "Embedding", "params": {"num": 8192, "dim": 512}},
+            {"id": "proj", "type": "Linear", "params": {"in": 512, "out": 512, "bias": False}},
+            {"id": "norm", "type": "RMSNorm", "params": {"dim": 512}},
+            {"id": "head", "type": "Linear", "params": {"in": 512, "out": 8192, "bias": False, "tie_to": "emb"}},
+            {"id": "loss", "type": "CrossEntropy", "params": {"shift": 0, "z_loss": 1e-4, "target_field": "y"}},
+        ],
+        "edges": [
+            ["x.out", "emb.in"],
+            ["emb.out", "proj.in"],
+            ["proj.out", "norm.in"],
+            ["norm.out", "head.in"],
+            ["head.out", "loss.logits"],
+        ],
+    }
+    mod, src = _model("tied_init", tmp_path, g)
+    assert "nn.init.normal_(self.emb.weight, std=0.02)" in src
+    m = mod.Model()
+    assert m.head.weight is m.emb.weight
+    assert abs(m.emb.weight.std().item() - 0.02) < 0.002
+    x = torch.randint(0, 8192, (2, 16))
+    y = torch.randint(0, 8192, (2, 16))
+    loss = m(x=x, y=y)["loss"].item()
+    expected = math.log(8192)
+    assert expected - 0.5 < loss < expected + 1.0, f"expected ~{expected:.2f}, got {loss:.2f}"

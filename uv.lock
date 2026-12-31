@@ -929,6 +929,15 @@ wheels = [
 ]
 
 [[package]]
+name = "einops"
+version = "0.8.2"
+source = { registry = "https://pypi.org/simple" }
+sdist = { url = "https://files.pythonhosted.org/packages/2c/77/850bef8d72ffb9219f0b1aac23fbc1bf7d038ee6ea666f331fa273031aa2/einops-0.8.2.tar.gz", hash = "sha256:609da665570e5e265e27283aab09e7f279ade90c4f01bcfca111f3d3e13f2827", size = 56261, upload-time = "2026-01-26T04:13:17.638Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/2a/09/f8d8f8f31e4483c10a906437b4ce31bdf3d6d417b73fe33f1a8b59e34228/einops-0.8.2-py3-none-any.whl", hash = "sha256:54058201ac7087911181bfec4af6091bb59380360f069276601256a76af08193", size = 65638, upload-time = "2026-01-26T04:13:18.546Z" },
+]
+
+[[package]]
 name = "execnet"
 version = "2.1.2"
 source = { registry = "https://pypi.org/simple" }
@@ -961,6 +970,32 @@ source = { registry = "https://pypi.org/simple" }
 sdist = { url = "https://files.pythonhosted.org/packages/d5/98/771d8ca889f220d7d7e352addf500666368f0fd081c6080a83767580c6e4/filelock-4.2.1.tar.gz", hash = "sha256:c4c937ccac2a813cee448e662a56366cfb374c0f8702e75f295c412cc1c5d5a3", size = 650997, upload-time = "2026-10-17T16:48:14.435Z" }
 wheels = [
     { url = "https://files.pythonhosted.org/packages/28/00/db89d339bc4ecdc8087fa7b8607ba22ffc27bf96286f340c9620bea428b3/filelock-4.2.1-py3-none-any.whl", hash = "sha256:7be2662e9e826b9bba28afc0f843a123280d799a2ea44bb5d35ccec67905ae44", size = 162455, upload-time = "2026-10-17T16:48:12.937Z" },
+]
+
+[[package]]
+name = "fla-core"
+version = "0.6.2"
+source = { registry = "https://pypi.org/simple" }
+dependencies = [
+    { name = "einops" },
+    { name = "packaging" },
+]
+sdist = { url = "https://files.pythonhosted.org/packages/58/34/b0a6291e6b753c9bffb7545f61a06d11f4a78850ec955562cca4d5db247d/fla_core-0.6.2.tar.gz", hash = "sha256:49ee987dc85e08a92b5f483e42989f180b3418f6400bf4f5f5e87718f1bbf89a", size = 989089, upload-time = "2026-12-18T08:18:10.675Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/17/7b/d9bdeb9decc3c4005bc917557e945729758aa50f21b8e2fe431688b3d9f0/fla_core-0.6.2-py3-none-any.whl", hash = "sha256:8b061ad4dd4aba3f9ddf91dbd75aed1fe4473a011d12d2251df52a19530e7e4a", size = 1382014, upload-time = "2026-12-18T08:18:09.39Z" },
+]
+
+[[package]]
+name = "flash-linear-attention"
+version = "0.6.2"
+source = { registry = "https://pypi.org/simple" }
+dependencies = [
+    { name = "fla-core" },
+    { name = "transformers" },
+]
+sdist = { url = "https://files.pythonhosted.org/packages/64/14/121f3eeb09fb631673d1a98432ef7a451c16d7c2c1ee3f30bf8e52da9d9e/flash_linear_attention-0.6.2.tar.gz", hash = "sha256:71a101b62c02c74bb21e0f06188e2e37fd78f8741473e42ee14cd25bdf95e282", size = 234478, upload-time = "2026-12-18T08:18:13.428Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/60/56/81f44c828826077c6fa166145c604b3c4d208bb1c94703ae14777046cfdb/flash_linear_attention-0.6.2-py3-none-any.whl", hash = "sha256:605fdb1675046fdf7e068bbbd5892b63ee6b20555c2e538fc9745370cbb30105", size = 435056, upload-time = "2026-12-18T08:18:12.127Z" },
 ]
 
 [[package]]
@@ -1088,6 +1123,9 @@ data = [
     { name = "pandas" },
     { name = "pillow" },
 ]
+fla = [
+    { name = "flash-linear-attention", marker = "sys_platform == 'linux'" },
+]
 hf = [
     { name = "huggingface-hub" },
     { name = "safetensors" },
@@ -1124,6 +1162,7 @@ dev = [
 requires-dist = [
     { name = "datasets", marker = "extra == 'data'", specifier = ">=3.0" },
     { name = "fastapi", specifier = ">=0.115" },
+    { name = "flash-linear-attention", marker = "sys_platform == 'linux' and extra == 'fla'", specifier = ">=0.6" },
     { name = "goodnight", specifier = ">=0.1.1" },
     { name = "huggingface-hub", marker = "extra == 'hf'", specifier = ">=0.25" },
     { name = "jsonschema", specifier = ">=4.23" },
@@ -1143,7 +1182,7 @@ requires-dist = [
     { name = "transformers", marker = "extra == 'hf'", specifier = ">=4.45" },
     { name = "uvicorn", extras = ["standard"], specifier = ">=0.30" },
 ]
-provides-extras = ["data", "hf", "onnx"]
+provides-extras = ["data", "hf", "onnx", "fla"]
 
 [package.metadata.requires-dev]
 dev = [

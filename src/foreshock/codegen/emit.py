@@ -133,6 +133,8 @@ def _emit_init(e: Emitter, body: Body, subclasses: dict[str, str], ind: str) -> 
             if ctor is None:
                 continue
             e.emit(f"{ind}self.{name} = {ctor}  # node: {nid}", tag)
+            if t == "Embedding":
+                e.emit(f"{ind}nn.init.normal_(self.{name}.weight, std=0.02)  # node: {nid}", tag)
             if t == "Linear" and p.get("tie_to"):
                 e.emit(f"{ind}self.{name}.weight = self.{py_name(p['tie_to'])}.weight  # node: {nid}, tied to {p['tie_to']}", tag)
         _emit_trainability(e, n, name, nid, tag, ind)

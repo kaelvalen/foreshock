@@ -221,6 +221,7 @@ class Model(nn.Module):
     def __init__(self):
         super().__init__()
         self.emb = nn.Embedding(16, 64)  # node: emb
+        nn.init.normal_(self.emb.weight, std=0.02)  # node: emb
         self.pos = PositionalEmbedding(64, 64)  # node: pos
         self.blocks = nn.ModuleList([Block() for _ in range(2)])  # node: blocks
         self.norm = nn.LayerNorm(64, eps=1e-05)  # node: norm

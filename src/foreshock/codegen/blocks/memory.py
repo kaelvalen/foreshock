@@ -50,6 +50,7 @@ class NGramMemory(nn.Module):
             offsets.append(total)
             total += pr
         self.tables = nn.Embedding(total, mem_dim)
+        nn.init.normal_(self.tables.weight, std=0.02)
         self.k_proj = nn.Linear(n * mem_dim, dim, bias=False)
         self.v_proj = nn.Linear(n * mem_dim, dim, bias=False)
         g = torch.Generator().manual_seed(0)
