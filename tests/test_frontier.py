@@ -239,3 +239,104 @@ def test_moe_runs_under_autocast_with_f32_input(router):
     with torch.autocast("cpu", dtype=torch.bfloat16):
         out = moe(torch.randn(2, 5, 16))
     assert out.shape == (2, 5, 16) and torch.isfinite(out.float()).all()
+
+
+def test_ngram_memory_prime_hashing_avoids_power_of_two_and_pad_zero_collisions():
+    torch.manual_seed(0)
+    m = _block("NGramMemory")["NGramMemory"](16, orders=[2, 3], heads=4, table=4096, mem_dim=8).eval()
+    x = torch.ones(1, 4, 16)
+    a = torch.tensor([[5, 12, 33, 44]])
+    y0 = m(x, a)
+    y1 = m(x, a + 4096)
+    y2 = m(x, a + 12288)
+    assert not torch.allclose(y0, y1)
+    assert not torch.allclose(y0, y2)
+    assert not torch.allclose(y1, y2)
+
+    # Token id=0 before position 1 must differ from start-of-sequence padding (value=0 after ids+1 shift)
+    x2 = torch.ones(1, 2, 16)
+    out_start = m(x2[:, :1], torch.tensor([[7]]))[:, 0]  # context = (pad, 7)
+    out_after_zero = m(x2, torch.tensor([[0, 7]]))[:, 1]  # context = (token 0, 7)
+    assert not torch.allclose(out_start, out_after_zero)
+
+
+def test_subgraph_inject_bounded_norm_and_per_sample_early_exit(tmp_path):
+    from node_cases import _loop
+
+    # 6-iteration tied loop with Huginn inject projection and exit_tol (no explicit repeat_train)
+    g = _loop(inject=True, repeat=6, grad_last=2, exit_tol=0.05)
+    mod, src = _model("Subgraph_inject_exit", tmp_path, g)
+    assert "self.loop_inject = nn.Linear(32, 16, bias=False)" in src
+    assert "torch.randint(1, 7, (), device='cpu')" in src
+
+    m = mod.Model()
+    # Small residual block + identity-like projection on h keeps state bounded across 6 steps
+    with torch.no_grad():
+        m.loop.fc.weight.mul_(0.05)
+        m.loop.fc.bias.zero_()
+        m.loop_inject.weight.zero_()
+        m.loop_inject.weight[:, :16].copy_(torch.eye(16) * 0.5)
+        m.loop_inject.weight[:, 16:].copy_(torch.eye(16) * 0.5)
+
+    # Training draws varying depths in 1..6 and applies grad_last=2
+    calls = []
+    m.loop.register_forward_hook(lambda *a: calls.append(torch.is_grad_enabled()))
+    m.train()
+    seen = set()
+    for _ in range(30):
+        calls.clear()
+        m(x=torch.randn(2, 4, 16))["o"].sum().backward()
+        seen.add(len(calls))
+        assert sum(calls) == min(len(calls), 2) and all(calls[-min(len(calls), 2) :])
+    assert seen <= set(range(1, 7)) and len(seen) > 2
+
+    # Eval: bounded norm (no linear blow-up) and early exit triggers when converged
+    m.eval()
+    x = torch.randn(2, 4, 16)
+    calls.clear()
+    with torch.no_grad():
+        y = m(x=x)["o"]
+    assert y.norm() < 3.0 * x.norm()
+    assert len(calls) < 6  # converged early in eval
+
+    # Per-sample check: if sample 0 is tiny (converged) and sample 1 moves a lot, must NOT exit at k=0
+    g_strict = _loop(inject=False, repeat=4, exit_tol=0.05)
+    mod2, _ = _model("Subgraph_per_sample", tmp_path, g_strict)
+    m2 = mod2.Model().eval()
+    with torch.no_grad():
+        m2.loop.fc.weight.copy_(torch.eye(16) * 0.5)
+        m2.loop.fc.bias.zero_()
+    c2 = []
+    m2.loop.register_forward_hook(lambda *a: c2.append(1))
+    # Sample 0 is zero (diff=0), sample 1 is non-constant random (LayerNorm != 0, diff > 0.05 * base)
+    torch.manual_seed(0)
+    xb = torch.stack([torch.zeros(4, 16), torch.randn(4, 16)])
+    with torch.no_grad():
+        m2(x=xb)
+    assert len(c2) == 4
+
+
+def test_cross_entropy_z_loss_single_float_copy_and_meta_budget(tmp_path):
+    import torch.fx.experimental._config as fx_cfg
+
+    from foreshock.codegen.project import estimate
+
+    g = {
+        "schema": 1,
+        "name": "ce_z",
+        "nodes": [
+            {"id": "x", "type": "Input", "params": {"shape": ["B", "T", 8]}},
+            {"id": "fc", "type": "Linear", "params": {"in": 8, "out": 5}},
+            {"id": "n", "type": "CrossEntropy", "params": {"z_loss": 1e-4}},
+        ],
+        "edges": [["x.out", "fc.in"], ["fc.out", "n.logits"]],
+    }
+    c = compile_graph(g, validate.analyze(g))
+    assert c.model_py.count(".flatten(0, -2).float()") == 1
+    assert "_logits = " in c.model_py and "_targets = " in c.model_py
+
+    before = fx_cfg.meta_nonzero_assume_all_nonzero
+    res = estimate({"graph": g, "train": {"batch_size": 2}}, tmp_path / "est", dims={"T": 8})
+    assert res["ok"], res
+    assert res["flops"]["forward"] > 0
+    assert fx_cfg.meta_nonzero_assume_all_nonzero == before

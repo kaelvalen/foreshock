@@ -21,7 +21,7 @@ _cache: dict[str, Any] = {}
 # Anything that mixes positions some other way (Cumsum, Reduce over T, ALiBi, Mamba, an RNN, a
 # convolution over time...) is not here, and such a model re-runs the whole sequence per token.
 PER_POSITION = {
-    "Input", "Output", "Embedding", "PositionalEmbedding", "Attention", "Linear", "LayerNorm", "RMSNorm", "DyT", "LayerScale",
+    "Input", "Output", "Embedding", "PositionalEmbedding", "Attention", "GatedDeltaNet", "NGramMemory", "Linear", "LayerNorm", "RMSNorm", "DyT", "LayerScale",
     "MLP", "GatedMLP", "MoE", "KANLinear", "Dropout", "GaussianNoise", "DropPath", "Add", "Sub", "Mul", "Scale", "AddConst", "GELU", "ReLU", "SquaredReLU", "SiLU", "Swish",
     "Tanh", "Sigmoid", "Softplus", "Mish", "ELU", "LeakyReLU", "Identity", "StopGradient", "Cast", "Clamp", "Subgraph",
     "CrossEntropy",
@@ -45,14 +45,14 @@ def cacheable(graph: dict) -> bool:
 
 def cache_ready(model) -> bool:
     """The model's code knows the cache: a run generated before it existed must not be fed one token at a time."""
-    mods = [m for m in model.modules() if type(m).__name__ in ("Attention", "PositionalEmbedding")]
+    mods = [m for m in model.modules() if type(m).__name__ in ("Attention", "PositionalEmbedding", "GatedDeltaNet", "NGramMemory")]
     return bool(mods) and all(hasattr(type(m), "kv_cache") for m in mods)
 
 
 @contextlib.contextmanager
 def kv_cache(model):
-    """Point every cache-aware module (Attention, PositionalEmbedding) at one shared cache."""
-    cache: dict[str, Any] = {"slots": [], "i": 0, "pos": 0}
+    """Point every cache-aware module (Attention, PositionalEmbedding, GatedDeltaNet, NGramMemory, tied loops) at one shared cache."""
+    cache: dict[str, Any] = {"state": {}, "slots": [], "i": 0, "pos": 0}
     mods = [m for m in model.modules() if hasattr(type(m), "kv_cache")]
     for m in mods:
         m.kv_cache = cache
@@ -65,6 +65,7 @@ def kv_cache(model):
 
 def step(model, lm: dict, ids, cache):
     """Logits for `ids`, the tokens after the cached ones; the cache then holds them too."""
+    cache.pop("step_key", None)
     logits = model(**{lm["input"]: ids})[lm["logits"]]
     cache["pos"] += ids.shape[1]
     cache["i"] = 0

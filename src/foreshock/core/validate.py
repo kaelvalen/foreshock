@@ -448,9 +448,11 @@ def _analyze_body(
         if t.loss and not n.get("disabled"):
             a.losses.append(nid)
         a.params[nid] = _count_params(n, params, t, sub_counts, py_counts.get(nid))
-        if t.name == "Subgraph" and (r := _router_params(params, ins)):
-            a.params[nid].total += r
-            a.params[nid].trainable += 0 if n.get("trainable") is False else r
+        if t.name == "Subgraph":
+            extra_p = _router_params(params, ins) + _inject_params(params, sigs[nid][0], sigs[nid][2], ins)
+            if extra_p:
+                a.params[nid].total += extra_p
+                a.params[nid].trainable += 0 if n.get("trainable") is False else extra_p
 
     # resolve every port once more: later unifications may have bound symbols
     for k, v in a.ports.items():
@@ -526,6 +528,19 @@ def _router_params(params: dict[str, Any], ins) -> int:
     if params.get("capacity", 1.0) >= 1:
         return 0
     return next(v for v in ins.values() if v is not None).shape[-1]
+
+
+def _inject_params(params: dict[str, Any], in_ids: list[str], out_ids: list[str], ins) -> int:
+    """Huginn-style input injection adapter, nn.Linear(2*D, D, bias=False) per carried stream."""
+    if not (params.get("inject") and (params.get("repeat", 1) > 1 or params.get("repeat_train"))):
+        return 0
+    total = 0
+    for pid in in_ids[: len(out_ids)]:
+        t = ins.get(pid)
+        if t is not None and t.shape and isinstance(t.shape[-1], int):
+            d = t.shape[-1]
+            total += 2 * d * d
+    return total
 
 
 def _infer_subgraph(n, params, ins, subgraphs, python, parent: Analysis, stack: tuple[str, ...] = ()):

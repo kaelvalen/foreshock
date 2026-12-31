@@ -24,9 +24,37 @@ def _ngram_infer(p: Params, ins: Ins, env: SymbolEnv) -> Outs:
     return {"out": TensorType(list(x.shape), x.dtype)}
 
 
+def _ngram_primes(limit: int, count: int) -> list[int]:
+    def is_prime(v: int) -> bool:
+        if v < 2:
+            return False
+        if v % 2 == 0:
+            return v == 2
+        d = 3
+        while d * d <= v:
+            if v % d == 0:
+                return False
+            d += 2
+        return True
+
+    out: list[int] = []
+    cand = limit - 1
+    while len(out) < count and cand >= 2:
+        if is_prime(cand):
+            out.append(cand)
+        cand -= 1
+    cand = max(limit, 2)
+    while len(out) < count:
+        if is_prime(cand):
+            out.append(cand)
+        cand += 1
+    return out
+
+
 def _ngram_weights(p: Params) -> dict[str, int]:
     n = len(_orders(p)) * p["heads"]
-    return {"tables.weight": n * p["table"] * p["mem_dim"], "k_proj.weight": n * p["mem_dim"] * p["dim"], "v_proj.weight": n * p["mem_dim"] * p["dim"]}
+    rows = sum(_ngram_primes(p["table"], n))
+    return {"tables.weight": rows * p["mem_dim"], "k_proj.weight": n * p["mem_dim"] * p["dim"], "v_proj.weight": n * p["mem_dim"] * p["dim"]}
 
 
 register(NodeType("NGramMemory", "memory", "Conditional memory (DeepSeek Engram): the last n tokens are hashed into large embedding "

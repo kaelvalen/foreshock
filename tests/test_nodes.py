@@ -107,15 +107,16 @@ def test_subgraph_inject_adds_the_input_back_from_the_second_repeat(tmp_path):
     from node_cases import looped
 
     _, m, c = _model(looped(inject=True), tmp_path, "inject")
-    assert "for k, block in enumerate" in c.model_py
+    assert "self.loop_inject = nn.Linear(32, 16, bias=False)" in c.model_py
     x = torch.randn(2, 5, 16)
     blk, h = m.loop, x
     for k in range(3):
-        h = blk(h if k == 0 else h + x)
+        u = h if k == 0 else m.loop_inject(torch.cat([torch.nn.functional.rms_norm(h, (16,)), x], dim=-1))
+        h = blk(u)
     with torch.no_grad():
         assert torch.allclose(m(x=x)["o"], h)
     _, plain, _ = _model(looped(inject=False), tmp_path, "plain")
-    plain.load_state_dict(m.state_dict())
+    plain.loop.load_state_dict(m.loop.state_dict())
     with torch.no_grad():
         assert not torch.allclose(plain(x=x)["o"], h)
 

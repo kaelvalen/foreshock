@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import contextlib
 import copy
 import importlib.util
 import json
@@ -200,6 +201,19 @@ def concrete(shape: list, probe: dict[str, int]) -> list[int]:
     return out
 
 
+@contextlib.contextmanager
+def _meta_nonzero_ok():
+    """Allow boolean indexing / torch.nonzero on meta tensors (e.g. CrossEntropy z_loss mask)."""
+    import torch.fx.experimental._config as fx_cfg
+
+    prev = getattr(fx_cfg, "meta_nonzero_assume_all_nonzero", False)
+    fx_cfg.meta_nonzero_assume_all_nonzero = True
+    try:
+        yield
+    finally:
+        fx_cfg.meta_nonzero_assume_all_nonzero = prev
+
+
 def smoke_test(model_py: str, compiled: Compiled, graph: ir.Graph, workdir: Path) -> dict[str, Any]:
     """Instantiate on the meta device and run one forward pass with fake tensors.
 
@@ -215,7 +229,7 @@ def smoke_test(model_py: str, compiled: Compiled, graph: ir.Graph, workdir: Path
     nodes = ir.node_index(graph)
     probe: dict[str, int] = {}
     result: dict[str, Any] = {"ok": True, "issues": [], "params": {}}
-    with torch.device("meta"):
+    with _meta_nonzero_ok(), torch.device("meta"):
         model = mod.Model()
         kwargs = {}
         for field, nid in compiled.inputs.items():
@@ -245,7 +259,13 @@ def smoke_test(model_py: str, compiled: Compiled, graph: ir.Graph, workdir: Path
         if not isinstance(sub, torch.nn.Module):
             continue
         router = getattr(model, f"{mod_name}_router", None)  # a Mixture-of-Depths Subgraph's router sits beside its block
-        params = [p for m in (sub, router) if isinstance(m, torch.nn.Module) for p in m.parameters() if id(p) not in owned]
+        injects = [getattr(model, f"{mod_name}_inject", None)]
+        for ci in range(8):
+            m = getattr(model, f"{mod_name}_inject_{ci}", None)
+            if m is None:
+                break
+            injects.append(m)
+        params = [p for m in (sub, router, *injects) if isinstance(m, torch.nn.Module) for p in m.parameters() if id(p) not in owned]
         owned |= {id(p) for p in params}
         total = sum(p.numel() for p in params)
         trainable = sum(p.numel() for p in params if p.requires_grad)
@@ -289,7 +309,7 @@ def estimate(job: dict[str, Any], workdir: Path, dims: dict[str, int] | None = N
     dtypes = {"f32": torch.float32, "f16": torch.float16, "bf16": torch.bfloat16, "i64": torch.long, "i32": torch.int32, "bool": torch.bool}
     saved = [0]
     try:
-        with torch.device("meta"):
+        with _meta_nonzero_ok(), torch.device("meta"):
             model = mod.Model().train()
             params = {id(p) for p in model.parameters()}
 

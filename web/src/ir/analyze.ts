@@ -417,8 +417,8 @@ function body(
     for (const [port, t] of Object.entries(outs)) ports[`${id}.${port}`] = { shape: env.resolveShape(t.shape), dtype: t.dtype };
     if (TYPES[n.type].loss && !n.disabled) losses.push(id);
     params[id] = countParams(n, p, sub);
-    const r = n.type === "Subgraph" ? routerParams(p, ins) : 0;
-    if (r) params[id] = { ...params[id], total: params[id].total + r, trainable: params[id].trainable + (n.trainable === false ? 0 : r) };
+    const extraP = n.type === "Subgraph" ? routerParams(p, ins) + injectParams(p, sig.inputs, sig.outputs, ins) : 0;
+    if (extraP) params[id] = { ...params[id], total: params[id].total + extraP, trainable: params[id].trainable + (n.trainable === false ? 0 : extraP) };
   }
   for (const k of Object.keys(ports)) ports[k] = { shape: env.resolveShape(ports[k].shape), dtype: ports[k].dtype };
 
@@ -489,6 +489,18 @@ function routerParams(p: Record<string, any>, ins: Record<string, TensorType | n
   if ((p.capacity ?? 1) >= 1) return 0;
   const x = Object.values(ins).find((v) => v);
   return x!.shape[x!.shape.length - 1] as number;
+}
+
+/** Huginn-style input injection adapter, nn.Linear(2*D, D, bias=False) per carried stream. */
+function injectParams(p: Record<string, any>, inIds: string[], outIds: string[], ins: Record<string, TensorType | null>): number {
+  if (!(p.inject && ((p.repeat ?? 1) > 1 || p.repeat_train))) return 0;
+  let total = 0;
+  for (const pid of inIds.slice(0, outIds.length)) {
+    const t = ins[pid];
+    const d = t?.shape[t.shape.length - 1];
+    if (typeof d === "number") total += 2 * d * d;
+  }
+  return total;
 }
 
 function inferSubgraph(

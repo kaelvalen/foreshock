@@ -89,11 +89,16 @@ class GatedDeltaNet(nn.Module):
     α_t forgets (one per head, or per key channel for Kimi Delta Attention), β_t sets how far the
     stored value for k_t moves toward v_t. q and k are L2-normalised; the output is RMS-normed and
     gated by silu(x·W_g). Causal.
+
+    kv_cache, when set: stores (S, conv_state) per (id(self), step_key) slot for exact incremental
+    decoding. Uses fla.ops.gated_delta_rule.chunk_gated_delta_rule on CUDA when installed.
     """
+
+    kv_cache = None
 
     def __init__(self, dim: int, heads: int = 4, head_dim: int | None = None, conv: int = 4, decay: str = "head"):
         super().__init__()
-        self.heads, self.head_dim = heads, head_dim or dim // heads
+        self.heads, self.head_dim, self.conv_k, self.decay_mode = heads, head_dim or dim // heads, conv, decay
         inner = heads * self.head_dim
         n_decay = heads if decay == "head" else inner
         self.q_proj = nn.Linear(dim, inner, bias=False)
@@ -111,24 +116,52 @@ class GatedDeltaNet(nn.Module):
     def forward(self, x):
         B, T, _ = x.shape
         H, hd = self.heads, self.head_dim
-        qkv = torch.cat([self.q_proj(x), self.k_proj(x), self.v_proj(x)], -1)
-        qkv = F.silu(self.conv(qkv.transpose(1, 2))[..., :T].transpose(1, 2))
+        cache = self.kv_cache
+        state = cache.setdefault("state", {}) if cache is not None else None
+        slot = (id(self), cache.get("step_key")) if cache is not None else None
+        prev_S, prev_conv = state.get(slot, (None, None)) if state is not None else (None, None)
+
+        qkv_raw = torch.cat([self.q_proj(x), self.k_proj(x), self.v_proj(x)], -1)
+        if self.conv_k > 1 and prev_conv is not None:
+            pad_len = (self.conv_k - 1) - prev_conv.shape[1]
+            parts = ([qkv_raw.new_zeros(B, pad_len, qkv_raw.shape[-1])] if pad_len > 0 else []) + [prev_conv, qkv_raw]
+            qkv_in = torch.cat(parts, 1)
+            qkv_conv = F.conv1d(qkv_in.transpose(1, 2), self.conv.weight, self.conv.bias, groups=self.conv.groups).transpose(1, 2)
+            next_conv = qkv_in[:, -(self.conv_k - 1) :].detach()
+        else:
+            qkv_conv = self.conv(qkv_raw.transpose(1, 2))[..., :T].transpose(1, 2)
+            next_conv = qkv_raw[:, -(self.conv_k - 1) :].detach() if self.conv_k > 1 else None
+        qkv = F.silu(qkv_conv)
         q, k, v = (t.reshape(B, T, H, hd).float() for t in qkv.chunk(3, -1))
         q, k = F.normalize(q, dim=-1) * hd**-0.5, F.normalize(k, dim=-1)
         beta = torch.sigmoid(self.b_proj(x)).float()
         a = (self.a_proj(x) + self.dt_bias).float()  # B×T×H, or B×T×H·hd per key channel
         log_decay = -self.A_log.exp().repeat_interleave(a.shape[-1] // H) * F.softplus(a)
-        decay = log_decay.exp().view(B, T, H, -1, 1)  # broadcasts over hd keys (or is one per key)
-        S = x.new_zeros(B, H, hd, hd, dtype=torch.float32)
-        out = []
-        # shortcut: a step per token, O(T) Python iterations; use a chunked (WY) form or fla kernels for long sequences
-        for t in range(T):
-            S = S * decay[:, t]
-            kt = k[:, t]
-            err = v[:, t] - torch.einsum("bhk,bhkv->bhv", kt, S)
-            S = S + torch.einsum("bhk,bhv->bhkv", kt, beta[:, t, :, None] * err)
-            out.append(torch.einsum("bhk,bhkv->bhv", q[:, t], S))
-        o = self.o_norm(torch.stack(out, 1).to(x.dtype)) * F.silu(self.g_proj(x)).view(B, T, H, hd)
+
+        y = None
+        if x.is_cuda and cache is None and T > 1 and self.decay_mode == "head":
+            try:
+                from fla.ops.gated_delta_rule import chunk_gated_delta_rule
+
+                y, _ = chunk_gated_delta_rule(q, k, v, g=log_decay, beta=beta, scale=1.0, output_final_state=False)
+            except Exception:
+                y = None
+
+        if y is None:
+            decay = log_decay.exp().view(B, T, H, -1, 1)  # broadcasts over hd keys (or is one per key)
+            S = prev_S if prev_S is not None else x.new_zeros(B, H, hd, hd, dtype=torch.float32)
+            out = []
+            for t in range(T):
+                S = S * decay[:, t]
+                kt = k[:, t]
+                err = v[:, t] - torch.einsum("bhk,bhkv->bhv", kt, S)
+                S = S + torch.einsum("bhk,bhv->bhkv", kt, beta[:, t, :, None] * err)
+                out.append(torch.einsum("bhk,bhkv->bhv", q[:, t], S))
+            y = torch.stack(out, 1)
+            if state is not None:
+                state[slot] = (S.detach(), next_conv)
+
+        o = self.o_norm(y.to(x.dtype)) * F.silu(self.g_proj(x)).view(B, T, H, hd)
         return self.o_proj(o.reshape(B, T, H * hd))
 '''
 

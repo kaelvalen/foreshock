@@ -110,6 +110,19 @@ def _emit_init(e: Emitter, body: Body, subclasses: dict[str, str], ind: str) -> 
                 first = body.analysis.signatures[nid]["inputs"][0]
                 d = body.analysis.ports[f"{nid}.{first}"].shape[-1]
                 e.emit(f"{ind}self.{name}_router = nn.Linear({d}, 1, bias=False)  # node: {nid}, Mixture-of-Depths router", tag)
+                if n.get("trainable") is False:
+                    e.emit(f"{ind}self.{name}_router.requires_grad_(False)  # node: {nid}, frozen", tag)
+            if p.get("inject") and (p["repeat"] > 1 or p.get("repeat_train")):
+                n_out = len(body.analysis.signatures[nid]["outputs"])
+                for ci, port in enumerate(body.analysis.signatures[nid]["inputs"][:n_out]):
+                    d = body.analysis.ports[f"{nid}.{port}"].shape[-1]
+                    attr = f"{name}_inject" if n_out == 1 else f"{name}_inject_{ci}"
+                    if isinstance(d, int):
+                        e.emit(f"{ind}self.{attr} = nn.Linear({2 * d}, {d}, bias=False)  # node: {nid}, input injection adapter", tag)
+                    else:
+                        e.emit(f"{ind}self.{attr} = nn.LazyLinear({d}, bias=False)  # node: {nid}, input injection adapter", tag)
+                    if n.get("trainable") is False:
+                        e.emit(f"{ind}self.{attr}.requires_grad_(False)  # node: {nid}, frozen", tag)
         elif t == "PythonModule":
             kwargs = ", ".join(f"{k}={literal(v)}" for k, v in (p.get("init") or {}).items())
             body.user_code[p["class_name"]] = p["code"]
@@ -195,7 +208,7 @@ def _emit_forward(e: Emitter, body: Body, ind: str, var_of_input: dict[str, str]
             e.emit(f"{ind}{name} = {first}  # node: {nid}, disabled (ablation){note}", tag)
             var[f"{nid}.{outs[0]}"] = name
             continue
-        if t == "Subgraph" and _depth_features(p):
+        if t == "Subgraph" and _uses_loop_emitter(p):
             body.blocks |= {"route_tokens"} if p.get("capacity", 1.0) < 1 else set()
             _emit_depth_loop(e, p, name, nid, tag, ind, target, [args[i] for i in sig["inputs"]], len(outs), note)
         elif t == "Subgraph":
@@ -206,17 +219,8 @@ def _emit_forward(e: Emitter, body: Body, ind: str, var_of_input: dict[str, str]
                 carried = [args[i] for i in sig["inputs"][: len(outs)]]
                 side = [args[i] for i in sig["inputs"][len(outs) :]]  # same value for every repeat
                 e.emit(f"{ind}{target} = {', '.join(carried)}  # node: {nid}", tag)
-                it = f"self.{name}" if not p["tie_weights"] else f"[self.{name}] * {p['repeat']}"
-                if p.get("inject"):
-                    names = [v.strip() for v in target.split(",")]
-                    x0 = [f"{n}_x0" for n in names]
-                    e.emit(f"{ind}{', '.join(x0)} = {', '.join(carried)}  # node: {nid}, the input, added back every repeat", tag)
-                    e.emit(f"{ind}for k, block in enumerate({it}):  # node: {nid}, {p['repeat']}×, input injection", tag)
-                    fed = [f"{n} if k == 0 else {n} + {z}" for n, z in zip(names, x0)]
-                    e.emit(f"{ind}    {target} = block({', '.join([*fed, *side])})  # node: {nid}{note}", tag)
-                else:
-                    e.emit(f"{ind}for block in {it}:  # node: {nid}, {p['repeat']}×", tag)
-                    e.emit(f"{ind}    {target} = block({', '.join([target, *side])})  # node: {nid}{note}", tag)
+                e.emit(f"{ind}for block in self.{name}:  # node: {nid}, {p['repeat']}×", tag)
+                e.emit(f"{ind}    {target} = block({', '.join([target, *side])})  # node: {nid}{note}", tag)
         elif t == "PythonModule":
             call_args = ", ".join(f"{k}={v}" for k, v in args.items())
             if len(outs) == 1:
@@ -236,41 +240,89 @@ def _emit_forward(e: Emitter, body: Body, ind: str, var_of_input: dict[str, str]
     return var
 
 
-def _depth_features(p: dict[str, Any]) -> bool:
-    return bool(p.get("repeat_train") or p.get("grad_last") or p.get("exit_tol") or p.get("capacity", 1.0) < 1)
+def _uses_loop_emitter(p: dict[str, Any]) -> bool:
+    return bool(
+        p.get("repeat_train")
+        or p.get("grad_last")
+        or p.get("exit_tol")
+        or p.get("capacity", 1.0) < 1
+        or (p["repeat"] > 1 and (p.get("tie_weights") or p.get("inject")))
+    )
+
+
+def _needs_cache_attr(nodes: dict[str, ir.Node]) -> bool:
+    for n in nodes.values():
+        if n["type"] != "Subgraph" or n.get("disabled"):
+            continue
+        p = expand_defaults("Subgraph", n.get("params", {}))
+        if (p["repeat"] > 1 and p.get("tie_weights")) or p.get("exit_tol"):
+            return True
+    return False
 
 
 def _emit_depth_loop(e: Emitter, p: dict[str, Any], name: str, nid: str, tag: str, ind: str, target: str,
                      args: list[str], n_out: int, note: str) -> None:
-    """A Subgraph repeated with recurrent-depth or Mixture-of-Depths settings, written out as one loop."""
+    """A Subgraph repeated with tied weights, input injection, recurrent depth, or Mixture-of-Depths."""
     carried, side = args[:n_out], args[n_out:]
     names = [v.strip() for v in target.split(",")]
     e.emit(f"{ind}{target} = {', '.join(carried)}  # node: {nid}", tag)
-    if p.get("inject"):
-        e.emit(f"{ind}{', '.join(f'{v}_x0' for v in names)} = {', '.join(carried)}  # node: {nid}, the input, added back every repeat", tag)
+    use_inject = bool(p.get("inject") and (p["repeat"] > 1 or p.get("repeat_train")))
+    if use_inject:
+        e.emit(f"{ind}{', '.join(f'{v}_x0' for v in names)} = {', '.join(carried)}  # node: {nid}, saved input for projection", tag)
     steps = str(p["repeat"])
     if p.get("repeat_train"):
         lo, hi = p["repeat_train"]
         steps = f"{name}_steps"
         e.emit(f"{ind}{steps} = int(torch.randint({lo}, {hi + 1}, (), device='cpu')) if self.training else {p['repeat']}  # node: {nid}, recurrent depth", tag)
+    elif p.get("exit_tol"):
+        steps = f"{name}_steps"
+        e.emit(f"{ind}{steps} = int(torch.randint(1, {p['repeat'] + 1}, (), device='cpu')) if self.training else {p['repeat']}  # node: {nid}, depth sampling for early exit", tag)
     blk = f"self.{name}" if p["tie_weights"] or p["repeat"] == 1 else f"self.{name}[k]"
-    e.emit(f"{ind}for k in range({steps}):  # node: {nid}", tag)
-    fed = [f"{v} if k == 0 else {v} + {v}_x0" for v in names] if p.get("inject") else names
+    track_cache = bool(p["tie_weights"] and p["repeat"] > 1)
+    need_cache = track_cache or bool(p.get("exit_tol"))
+    loop_ind = ind
+    if need_cache:
+        e.emit(f"{ind}{name}_cache = self.kv_cache", tag)
+    if track_cache:
+        e.emit(f"{ind}{name}_prev_key = {name}_cache.get('step_key') if {name}_cache is not None else None", tag)
+        e.emit(f"{ind}try:", tag)
+        loop_ind = ind + "    "
+    e.emit(f"{loop_ind}for k in range({steps}):  # node: {nid}", tag)
+    if track_cache:
+        e.emit(f"{loop_ind}    if {name}_cache is not None:", tag)
+        e.emit(f"{loop_ind}        {name}_cache['step_key'] = ({name}_prev_key, {nid!r}, k)", tag)
+    if use_inject:
+        fed = []
+        for ci, v in enumerate(names):
+            attr = f"{name}_inject" if n_out == 1 else f"{name}_inject_{ci}"
+            fed.append(f"{v} if k == 0 else self.{attr}(torch.cat([F.rms_norm({v}, ({v}.shape[-1],)), {v}_x0], dim=-1))")
+    else:
+        fed = names
     if p.get("capacity", 1.0) < 1:
         call = f"route_tokens(self.{name}_router, {blk}, {fed[0]}, {literal(p['capacity'])})"
     else:
         call = f"{blk}({', '.join([*fed, *side])})"
-    inner = ind + "    "
+    inner = loop_ind + "    "
     if p.get("grad_last"):
-        e.emit(f"{inner}with torch.set_grad_enabled(torch.is_grad_enabled() and k >= {steps} - {p['grad_last']}):  # node: {nid}, truncated backprop", tag)
+        e.emit(f"{inner}with torch.set_grad_enabled(torch.is_grad_enabled() and k >= max(0, {steps} - {p['grad_last']})):  # node: {nid}, truncated backprop", tag)
         inner += "    "
     e.emit(f"{inner}{name}_step = {call}  # node: {nid}{note}", tag)
     if p.get("exit_tol"):
         new, old = (f"{name}_step" if n_out == 1 else f"{name}_step[0]"), names[0]
-        e.emit(f"{ind}    if not self.training and ({new} - {old}).norm() <= {literal(p['exit_tol'])} * {old}.norm():  # node: {nid}, converged", tag)
-        e.emit(f"{ind}        {target} = {name}_step", tag)
-        e.emit(f"{ind}        break", tag)
-    e.emit(f"{ind}    {target} = {name}_step  # node: {nid}", tag)
+        e.emit(f"{loop_ind}    if not self.training and {name}_cache is None:  # node: {nid}, convergence check", tag)
+        e.emit(f"{loop_ind}        {name}_diff = ({new} - {old}).flatten(1).norm(dim=1)", tag)
+        e.emit(f"{loop_ind}        {name}_base = {old}.flatten(1).norm(dim=1).clamp_min(1e-8)", tag)
+        e.emit(f"{loop_ind}        if ({name}_diff <= {literal(p['exit_tol'])} * {name}_base).all():", tag)
+        e.emit(f"{loop_ind}            {target} = {name}_step", tag)
+        e.emit(f"{loop_ind}            break", tag)
+    e.emit(f"{loop_ind}    {target} = {name}_step  # node: {nid}", tag)
+    if track_cache:
+        e.emit(f"{ind}finally:", tag)
+        e.emit(f"{ind}    if {name}_cache is not None:", tag)
+        e.emit(f"{ind}        if {name}_prev_key is None:", tag)
+        e.emit(f"{ind}            {name}_cache.pop('step_key', None)", tag)
+        e.emit(f"{ind}        else:", tag)
+        e.emit(f"{ind}            {name}_cache['step_key'] = {name}_prev_key", tag)
 
 
 @dataclass
@@ -387,6 +439,9 @@ def _render_subgraph(name: str, body_def: dict[str, Any], analysis: Analysis, cl
     doc = body_def.get("doc") or f"Subgraph {name!r}."
     e.emit(f'    """{doc}"""')
     e.emit("")
+    if _needs_cache_attr(nodes):
+        e.emit("    kv_cache = None")
+        e.emit("")
     sig = "".join(f", {k}={literal(v)}" for k, v in bparams.items())
     e.emit(f"    def __init__(self{sig}):")
     e.emit("        super().__init__()")
@@ -454,6 +509,9 @@ def _render_model(e: Emitter, body: Body, graph: ir.Graph, subclasses: dict[str,
     in_doc = ", ".join(f"{f} ({fmt_shape(analysis.ports[f'{nid}.out'].shape)})" for f, nid in inputs.items())
     e.emit(f'    """Inputs: {in_doc}. Returns a dict of outputs; includes "loss" when targets are given."""')
     e.emit("")
+    if _needs_cache_attr(body.nodes):
+        e.emit("    kv_cache = None")
+        e.emit("")
     e.emit("    def __init__(self):")
     e.emit("        super().__init__()")
     n0 = len(e.lines)
@@ -502,7 +560,18 @@ def _render_model(e: Emitter, body: Body, graph: ir.Graph, subclasses: dict[str,
                 elif port == "target":
                     args[port] = py_name(p["target_field"])
             lname = py_name(lid)
-            e.emit(f"{ind}{lname} = {loss_expr(n['type'], p, args)}  # node: {lid}", lid)
+            if n["type"] == "CrossEntropy" and p.get("z_loss"):
+                ls = f", label_smoothing={literal(p['label_smoothing'])}" if p["label_smoothing"] else ""
+                ign = p.get("ignore_index", -100)
+                ls += f", ignore_index={ign}" if ign != -100 else ""
+                k = p.get("shift", 0)
+                lg = f"{args['logits']}[:, :-{k}]" if k else args["logits"]
+                tg = f"{args['target']}[:, {k}:]" if k else args["target"]
+                e.emit(f"{ind}_logits = {lg}.flatten(0, -2).float()  # node: {lid}", lid)
+                e.emit(f"{ind}_targets = {tg}.flatten()  # node: {lid}", lid)
+                e.emit(f"{ind}{lname} = F.cross_entropy(_logits, _targets{ls}) + {literal(p['z_loss'])} * _logits.logsumexp(-1)[_targets != {ign}].pow(2).mean()  # node: {lid}", lid)
+            else:
+                e.emit(f"{ind}{lname} = {loss_expr(n['type'], p, args)}  # node: {lid}", lid)
             if n["type"] in LOSS_BLOCKS:
                 body.blocks.add(LOSS_BLOCKS[n["type"]])
             if len(losses) > 1:

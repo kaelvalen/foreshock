@@ -35,9 +35,9 @@ class Attention(nn.Module):
     projections). v_first: an earlier layer's kv whose values are averaged in (value residual).
     return_kv: also return the keys and values used, B×2×kv_heads×T×head_dim.
 
-    kv_cache, when set (Try it sets it): {"slots": [], "i": 0, "pos": 0} shared by every cached module.
-    Each call appends its keys and values to the next slot (a tied loop calls this module once per
-    repeat, so slots are per call, not per module); pos is how many tokens came before x.
+    kv_cache, when set (Try it sets it): {"state": {}, "pos": 0} shared by every cached module.
+    Each call appends its keys and values under slot (id(self), cache.get("step_key")); tied loops
+    set step_key per repeat so slots stay aligned; pos is how many tokens came before x.
     """
 
     kv_cache = None
@@ -121,41 +121,40 @@ class Attention(nn.Module):
             pos = torch.arange(past, past + T, device=x.device, dtype=torch.float32)
             q = q * (torch.log(torch.floor((pos + 1) / 8192) + 1) * 0.1 + 1).view(1, 1, T, 1).to(q.dtype)
         if cache is not None and own:
-            i = cache["i"]
-            cache["i"] += 1
-            if i < len(cache["slots"]):
-                k, v = torch.cat([cache["slots"][i][0], k], 2), torch.cat([cache["slots"][i][1], v], 2)
-                cache["slots"][i] = (k, v)
-            else:
-                cache["slots"].append((k, v))
+            state = cache.setdefault("state", {})
+            slot = (id(self), cache.get("step_key"))
+            prev = state.get(slot)
+            if prev is not None:
+                k, v = torch.cat([prev[0], k], 2), torch.cat([prev[1], v], 2)
+            state[slot] = (k, v)
         if v_first is not None:  # value residual: half this layer's values, half the first layer's
             v = 0.5 * (v + v_first[:, 1])
         kv = torch.stack([k, v], 1) if return_kv else None
         if self.kv_heads != self.heads:
             k = k.repeat_interleave(self.heads // self.kv_heads, dim=1)
             v = v.repeat_interleave(self.heads // self.kv_heads, dim=1)
+        S = k.shape[2]
         attn_mask = None
-        if bias is not None or mask is not None or (self.chunk and T > self.chunk):
-            i = torch.arange(T, device=x.device)
-            allowed = torch.ones(T, T, dtype=torch.bool, device=x.device)
+        if bias is not None or mask is not None or (self.chunk and S > self.chunk):
+            q_pos = past + torch.arange(T, device=x.device)
+            k_pos = torch.arange(S, device=x.device)
+            allowed = torch.ones(T, S, dtype=torch.bool, device=x.device)
             if self.causal:
-                allowed &= i[:, None] >= i[None, :]
+                allowed &= q_pos[:, None] >= k_pos[None, :]
             if self.chunk:
-                allowed &= (i[:, None] // self.chunk) == (i[None, :] // self.chunk)
-            attn_mask = torch.zeros(T, T, dtype=q.dtype, device=x.device).masked_fill(~allowed, float("-inf"))
+                allowed &= (q_pos[:, None] // self.chunk) == (k_pos[None, :] // self.chunk)
+            attn_mask = torch.zeros(T, S, dtype=q.dtype, device=x.device).masked_fill(~allowed, float("-inf"))
             if bias is not None:
                 attn_mask = attn_mask + bias.to(q.dtype)
             if mask is not None:  # padding keys are never attended to
-                attn_mask = attn_mask + torch.zeros(B, 1, 1, T, dtype=q.dtype, device=x.device).masked_fill(mask[:, None, None, :] == 0, float("-inf"))
+                attn_mask = attn_mask + torch.zeros(B, 1, 1, S, dtype=q.dtype, device=x.device).masked_fill(mask[:, None, None, :] == 0, float("-inf"))
         causal = self.causal and attn_mask is None
         if causal and past:  # new queries after cached keys: query t sees keys up to past + t
             causal = False
             if T > 1:
-                S = k.shape[2]
                 later = torch.arange(S, device=x.device)[None, :] > (past + torch.arange(T, device=x.device))[:, None]
                 attn_mask = torch.zeros(T, S, dtype=q.dtype, device=x.device).masked_fill(later, float("-inf"))
         if self.sinks is not None:  # a zero key and value up front whose logit is the learned sink
-            S = k.shape[2]
             if attn_mask is None:
                 attn_mask = torch.zeros(T, S, dtype=q.dtype, device=x.device)
                 if causal:
@@ -169,7 +168,7 @@ class Attention(nn.Module):
             if attn_mask is not None:
                 s = s + attn_mask
             elif causal:
-                s = s.masked_fill(torch.ones(T, T, dtype=torch.bool, device=x.device).triu(1), float("-inf"))
+                s = s.masked_fill(torch.ones(T, S, dtype=torch.bool, device=x.device).triu(S - T + 1), float("-inf"))
             y = F.dropout(s.softmax(-1), self.dropout, self.training) @ v
         else:
             y = F.scaled_dot_product_attention(q, k, v, attn_mask=attn_mask, is_causal=causal,

@@ -3,33 +3,84 @@
 NGRAM_MEMORY = '''
 class NGramMemory(nn.Module):
     """Hashed n-gram memory (DeepSeek Engram). For every order n and hash head, the ids of the last n
-    tokens are hashed (multiply-XOR) into a row of an embedding table; the rows are concatenated,
-    projected to keys and values, and a gate from the hidden state decides how much value to let in.
+    tokens are hashed (multiply-XOR + high-bit mix) into a prime-sized embedding table; the rows are
+    concatenated, projected to keys and values, and a gate from the hidden state decides how much
+    value to let in.
 
-    shortcut: no tokenizer-level id canonicalisation and no table offloading; add them for vocabularies
-    where many ids spell the same word, or tables larger than GPU memory.
+    kv_cache, when set: keeps the last max(orders) - 1 token ids per (id(self), step_key) slot so
+    token-by-token decoding matches a full-sequence forward pass.
     """
+
+    kv_cache = None
+
+    @staticmethod
+    def _primes(limit: int, count: int) -> list[int]:
+        def is_prime(v: int) -> bool:
+            if v < 2:
+                return False
+            if v % 2 == 0:
+                return v == 2
+            d = 3
+            while d * d <= v:
+                if v % d == 0:
+                    return False
+                d += 2
+            return True
+
+        out = []
+        cand = limit - 1
+        while len(out) < count and cand >= 2:
+            if is_prime(cand):
+                out.append(cand)
+            cand -= 1
+        cand = max(limit, 2)
+        while len(out) < count:
+            if is_prime(cand):
+                out.append(cand)
+            cand += 1
+        return out
 
     def __init__(self, dim: int, orders: list = (2, 3), heads: int = 4, table: int = 4096, mem_dim: int = 32):
         super().__init__()
         self.orders, self.heads, self.table = list(orders), heads, table
         n = len(self.orders) * heads
-        self.tables = nn.Embedding(n * table, mem_dim)
+        primes = self._primes(table, n)
+        offsets, total = [], 0
+        for pr in primes:
+            offsets.append(total)
+            total += pr
+        self.tables = nn.Embedding(total, mem_dim)
         self.k_proj = nn.Linear(n * mem_dim, dim, bias=False)
         self.v_proj = nn.Linear(n * mem_dim, dim, bias=False)
         g = torch.Generator().manual_seed(0)
         self.register_buffer("mult", torch.randint(1, 2**30, (n, max(self.orders)), generator=g) * 2 + 1, persistent=False)
+        self.register_buffer("primes", torch.tensor(primes, dtype=torch.long), persistent=False)
+        self.register_buffer("offsets", torch.tensor(offsets, dtype=torch.long), persistent=False)
 
     def forward(self, x, ids):
         T = ids.shape[1]
+        cache = self.kv_cache
+        max_ctx = max(self.orders) - 1
+        if cache is not None:
+            state = cache.setdefault("state", {})
+            slot = (id(self), cache.get("step_key"))
+            prev = state.get(slot)
+            ids_in = torch.cat([prev, ids], 1) if prev is not None else ids
+            if max_ctx > 0:
+                state[slot] = ids_in[:, -max_ctx:].detach()
+        else:
+            ids_in = ids
+        S = ids_in.shape[1]
+        ids_s = ids_in.long() + 1  # reserve 0 for start-of-sequence padding; real token ids become 1..V
         rows, j = [], 0
         for n in self.orders:
-            back = [F.pad(ids, (i, 0))[:, :T] for i in range(n)]  # the token i steps back (0 before the start)
+            back = [F.pad(ids_s, (i, 0), value=0)[:, S - T : S] for i in range(n)]
             for _ in range(self.heads):
-                key = torch.zeros_like(ids)
+                key = torch.zeros(ids.shape[0], T, dtype=torch.long, device=ids.device)
                 for i, tok in enumerate(back):
                     key = key ^ (tok * self.mult[j, i])
-                rows.append(self.tables(key % self.table + j * self.table))
+                key = key ^ (key >> 16) ^ (key >> 32)
+                rows.append(self.tables(torch.remainder(key, self.primes[j]) + self.offsets[j]))
                 j += 1
         e = torch.cat(rows, -1).to(x.dtype)
         k, v = self.k_proj(e), self.v_proj(e)

@@ -10,6 +10,19 @@ const orders = (p: P): number[] => {
   return o;
 };
 
+const ngramPrimes = (limit: number, count: number): number[] => {
+  const isPrime = (v: number) => {
+    if (v < 2) return false;
+    if (v % 2 === 0) return v === 2;
+    for (let d = 3; d * d <= v; d += 2) if (v % d === 0) return false;
+    return true;
+  };
+  const out: number[] = [];
+  for (let cand = limit - 1; out.length < count && cand >= 2; cand--) if (isPrime(cand)) out.push(cand);
+  for (let cand = Math.max(limit, 2); out.length < count; cand++) if (isPrime(cand)) out.push(cand);
+  return out;
+};
+
 export const rules: Record<string, Rules> = {
   NGramMemory: {
     infer: (p, ins, env) => {
@@ -23,7 +36,8 @@ export const rules: Record<string, Rules> = {
     },
     weights: (p) => {
       const n = orders(p).length * p.heads;
-      return { "tables.weight": n * p.table * p.mem_dim, "k_proj.weight": n * p.mem_dim * p.dim, "v_proj.weight": n * p.mem_dim * p.dim };
+      const rows = ngramPrimes(p.table, n).reduce((a, b) => a + b, 0);
+      return { "tables.weight": rows * p.mem_dim, "k_proj.weight": n * p.mem_dim * p.dim, "v_proj.weight": n * p.mem_dim * p.dim };
     },
     outFeatures: (p) => p.dim,
   },
