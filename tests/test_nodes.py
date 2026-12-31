@@ -109,9 +109,9 @@ def test_subgraph_inject_adds_the_input_back_from_the_second_repeat(tmp_path):
     _, m, c = _model(looped(inject=True), tmp_path, "inject")
     assert "self.loop_inject = nn.Linear(32, 16, bias=False)" in c.model_py
     x = torch.randn(2, 5, 16)
-    blk, h = m.loop, x
-    for k in range(3):
-        u = h if k == 0 else m.loop_inject(torch.cat([torch.nn.functional.rms_norm(h, (16,)), x], dim=-1))
+    blk, h = m.loop, torch.zeros_like(x)
+    for _ in range(3):
+        u = m.loop_inject(torch.cat([torch.nn.functional.rms_norm(h, (16,), eps=1e-6), torch.nn.functional.rms_norm(x, (16,), eps=1e-6)], dim=-1))
         h = blk(u)
     with torch.no_grad():
         assert torch.allclose(m(x=x)["o"], h)

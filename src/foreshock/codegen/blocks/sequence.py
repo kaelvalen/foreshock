@@ -95,6 +95,7 @@ class GatedDeltaNet(nn.Module):
     """
 
     kv_cache = None
+    _fla_warned = False
 
     def __init__(self, dim: int, heads: int = 4, head_dim: int | None = None, conv: int = 4, decay: str = "head"):
         super().__init__()
@@ -154,8 +155,18 @@ class GatedDeltaNet(nn.Module):
             try:
                 from fla.ops.gated_delta_rule import chunk_gated_delta_rule
 
-                y, _ = chunk_gated_delta_rule(q, k, v, g=log_decay, beta=beta, scale=1.0, output_final_state=False)
-            except Exception:
+                dt = x.dtype if x.dtype in (torch.bfloat16, torch.float16) else torch.bfloat16
+                y, _ = chunk_gated_delta_rule(q.to(dt), k.to(dt), v.to(dt), g=log_decay, beta=beta, scale=1.0, output_final_state=False)
+            except Exception as e:
+                if not type(self)._fla_warned:
+                    import warnings
+
+                    type(self)._fla_warned = True
+                    warnings.warn(
+                        f"GatedDeltaNet: fla fast path unavailable ({type(e).__name__}: {e}); falling back to PyTorch scan",
+                        RuntimeWarning,
+                        stacklevel=2,
+                    )
                 y = None
 
         if y is None:

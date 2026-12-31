@@ -61,10 +61,12 @@ def test_recurrent_depth_exits_early_at_inference(tmp_path):
     m(x=x)
     assert len(calls) == 4  # a random block keeps moving: all repeats run
     calls.clear()
-    torch.nn.init.zeros_(m.loop.fc.weight)  # the block becomes the identity: its first step changes nothing
+    torch.nn.init.zeros_(m.loop.fc.weight)  # block becomes identity and inject ignores h → fixed point after k=0
     torch.nn.init.zeros_(m.loop.fc.bias)
+    with torch.no_grad():
+        m.loop_inject.weight[:, :16].zero_()
     m(x=x)
-    assert len(calls) == 1
+    assert len(calls) == 2  # k=0 moves from 0 → x_proj, k=1 repeats x_proj and exits early
 
 
 def test_mixture_of_depths_leaves_unrouted_tokens_alone_and_trains_the_router(tmp_path):
@@ -270,13 +272,13 @@ def test_subgraph_inject_bounded_norm_and_per_sample_early_exit(tmp_path):
     assert "torch.randint(1, 7, (), device='cpu')" in src
 
     m = mod.Model()
-    # Small residual block + identity-like projection on h keeps state bounded across 6 steps
+    # Small residual block + bounded projection keeps state bounded across 6 steps
     with torch.no_grad():
-        m.loop.fc.weight.mul_(0.05)
+        m.loop.fc.weight.mul_(0.02)
         m.loop.fc.bias.zero_()
         m.loop_inject.weight.zero_()
-        m.loop_inject.weight[:, :16].copy_(torch.eye(16) * 0.5)
-        m.loop_inject.weight[:, 16:].copy_(torch.eye(16) * 0.5)
+        m.loop_inject.weight[:, :16].copy_(torch.eye(16) * 0.1)
+        m.loop_inject.weight[:, 16:].copy_(torch.eye(16) * 0.9)
 
     # Training draws varying depths in 1..6 and applies grad_last=2
     calls = []
@@ -375,3 +377,23 @@ def test_budget_estimate_uses_data_length_for_S_symbol(tmp_path):
     }
     res = estimate({"graph": g, "data": {"length": 64}, "train": {"batch_size": 4}}, tmp_path / "est")
     assert res["ok"] and res["dims"]["S"] == 64
+
+
+def test_gated_deltanet_warns_once_when_fla_unavailable():
+    import warnings
+
+    if not torch.cuda.is_available():
+        pytest.skip("CUDA required to exercise fla dispatch path")
+    ns = _block("GatedDeltaNet")
+    cls = ns["GatedDeltaNet"]
+    cls._fla_warned = False
+    m = cls(16, heads=2, conv=4).cuda().eval()
+    x = torch.randn(1, 8, 16, device="cuda")
+    with warnings.catch_warnings(record=True) as caught:
+        warnings.simplefilter("always")
+        with torch.no_grad(), torch.autocast("cuda", dtype=torch.bfloat16):
+            y1 = m(x)
+            y2 = m(x)
+    assert y1.shape == (1, 8, 16) and torch.allclose(y1, y2)
+    fla_warns = [w for w in caught if "fla fast path unavailable" in str(w.message)]
+    assert len(fla_warns) == 1

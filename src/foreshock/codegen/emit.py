@@ -265,10 +265,12 @@ def _emit_depth_loop(e: Emitter, p: dict[str, Any], name: str, nid: str, tag: st
     """A Subgraph repeated with tied weights, input injection, recurrent depth, or Mixture-of-Depths."""
     carried, side = args[:n_out], args[n_out:]
     names = [v.strip() for v in target.split(",")]
-    e.emit(f"{ind}{target} = {', '.join(carried)}  # node: {nid}", tag)
     use_inject = bool(p.get("inject") and (p["repeat"] > 1 or p.get("repeat_train")))
     if use_inject:
-        e.emit(f"{ind}{', '.join(f'{v}_x0' for v in names)} = {', '.join(carried)}  # node: {nid}, saved input for projection", tag)
+        e.emit(f"{ind}{', '.join(f'{v}_x0' for v in names)} = {', '.join(carried)}  # node: {nid}, saved input for uniform injection", tag)
+        e.emit(f"{ind}{target} = {', '.join(f'torch.zeros_like({v}_x0)' for v in names)}  # node: {nid}", tag)
+    else:
+        e.emit(f"{ind}{target} = {', '.join(carried)}  # node: {nid}", tag)
     steps = str(p["repeat"])
     if p.get("repeat_train"):
         lo, hi = p["repeat_train"]
@@ -295,7 +297,9 @@ def _emit_depth_loop(e: Emitter, p: dict[str, Any], name: str, nid: str, tag: st
         fed = []
         for ci, v in enumerate(names):
             attr = f"{name}_inject" if n_out == 1 else f"{name}_inject_{ci}"
-            fed.append(f"{v} if k == 0 else self.{attr}(torch.cat([F.rms_norm({v}, ({v}.shape[-1],)), {v}_x0], dim=-1))")
+            fed.append(
+                f"self.{attr}(torch.cat([F.rms_norm({v}, ({v}.shape[-1],), eps=1e-6), F.rms_norm({v}_x0, ({v}_x0.shape[-1],), eps=1e-6)], dim=-1))"
+            )
     else:
         fed = names
     if p.get("capacity", 1.0) < 1:
@@ -309,7 +313,8 @@ def _emit_depth_loop(e: Emitter, p: dict[str, Any], name: str, nid: str, tag: st
     e.emit(f"{inner}{name}_step = {call}  # node: {nid}{note}", tag)
     if p.get("exit_tol"):
         new, old = (f"{name}_step" if n_out == 1 else f"{name}_step[0]"), names[0]
-        e.emit(f"{loop_ind}    if not self.training and {name}_cache is None:  # node: {nid}, convergence check", tag)
+        k_guard = " and k > 0" if use_inject else ""
+        e.emit(f"{loop_ind}    if not self.training and {name}_cache is None{k_guard}:  # node: {nid}, convergence check", tag)
         e.emit(f"{loop_ind}        {name}_diff = ({new} - {old}).flatten(1).norm(dim=1)", tag)
         e.emit(f"{loop_ind}        {name}_base = {old}.flatten(1).norm(dim=1).clamp_min(1e-8)", tag)
         e.emit(f"{loop_ind}        if ({name}_diff <= {literal(p['exit_tol'])} * {name}_base).all():", tag)
