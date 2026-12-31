@@ -281,6 +281,12 @@ def create_app(root: Path | None = None, web_dist: Path | None = None, check_hos
 
         return await asyncio.to_thread(preview, body.data, body.graph)
 
+    @app.post("/api/data/hf-inspect")
+    async def data_hf_inspect(body: PreviewBody):
+        from .preview import inspect_hf
+
+        return await asyncio.to_thread(inspect_hf, body.data)
+
     @app.post("/api/diff")
     def diff_endpoint(body: DiffBody):
         return ir_diff.diff(body.a, body.b)

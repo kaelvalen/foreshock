@@ -109,6 +109,17 @@ export interface DataPreview {
   split?: { train: number; val: number; exact: boolean };
 }
 
+export interface HfInspect {
+  ok: boolean;
+  error?: string;
+  uri?: string;
+  subsets?: string[];
+  splits?: string[];
+  split?: string;
+  subset?: string | null;
+  columns?: { name: string; kind: string; sample: string }[];
+}
+
 export interface Health {
   ok: boolean;
   workspace: string;
@@ -139,6 +150,7 @@ export const api = {
   validate: (graph: Graph) => req<any>("POST", "/api/validate", { graph }),
   compile: (graph: Graph) => req<any>("POST", "/api/compile", { graph }),
   dataPreview: (data: any, graph?: Graph) => req<DataPreview>("POST", "/api/data/preview", { data, graph }),
+  hfInspect: (data: any) => req<HfInspect>("POST", "/api/data/hf-inspect", { data }),
   estimate: (graph: Graph, data: any, train: any) => req<Budget>("POST", "/api/estimate", { graph, data, train }),
   diff: (a: Graph, b: Graph) => req<{ same: boolean; changes: any[] }>("POST", "/api/diff", { a, b }),
   python: (params: any, inputs?: any) => req<any>("POST", "/api/python/analyze", { params, inputs }),

@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { Select } from "./Select";
-import { api, type Budget, type DataPreview, type NightCheck } from "../api/client";
+import { api, type Budget, type DataPreview, type HfInspect, type NightCheck } from "../api/client";
 import { TYPES } from "../ir/registry";
 import { reshapeInput } from "../ir/smart";
 import { nightKey, useAnalysis, useIssues, useStore } from "../state/store";
@@ -117,12 +117,12 @@ function TrainBool({ k }: { k: string }) {
 const SOURCE_FIELDS: Record<string, string[]> = {
   mnist: ["limit"],
   synthetic: ["kind", "n", "dim", "classes", "length", "vocab", "seed"],
-  text: ["uri", "length"],
+  text: ["uri", "length", "tokenizer"],
   tokens: ["uri", "length", "dtype"],
   csv: ["uri", "fields"],
   parquet: ["uri", "fields"],
   safetensors: ["uri"],
-  hf: ["uri", "subset", "split_name", "fields", "limit"],
+  hf: ["uri", "subset", "split_name", "task", "tokenizer", "length", "size", "fields", "limit"],
   imagefolder: ["uri", "size", "mode"],
   sft: ["tokenizer", "records", "uri", "repeat", "system"],
   triplets: ["tokenizer", "records", "uri", "max_length"],
@@ -131,53 +131,218 @@ const SOURCE_FIELDS: Record<string, string[]> = {
 
 const JSON_FIELDS = new Set(["fields", "records"]);
 
+const DATA_PRESETS: { label: string; tip: string; data: Record<string, any> }[] = [
+  {
+    label: "TinyShakespeare",
+    tip: "Karpathy TinyShakespeare over HTTPS (cached locally, char-level or add tokenizer)",
+    data: { source: "text", uri: "https://raw.githubusercontent.com/karpathy/char-rnn/master/data/tinyshakespeare/input.txt", length: 128 },
+  },
+  {
+    label: "WikiText-2",
+    tip: "Hugging Face wikitext-2-raw-v1, GPT-2 BPE next-token windows",
+    data: { source: "hf", uri: "wikitext", subset: "wikitext-2-raw-v1", split_name: "train", task: "lm", tokenizer: "gpt2", length: 128 },
+  },
+  {
+    label: "TinyStories",
+    tip: "Hugging Face roneneldan/TinyStories, GPT-2 BPE next-token windows (streamed)",
+    data: { source: "hf", uri: "roneneldan/TinyStories", split_name: "train", task: "lm", tokenizer: "gpt2", length: 128, limit: 2000 },
+  },
+  {
+    label: "CIFAR-10",
+    tip: "Hugging Face uoft-cs/cifar10 (3×32×32 RGB images, 10 classes)",
+    data: { source: "hf", uri: "uoft-cs/cifar10", split_name: "train" },
+  },
+  {
+    label: "MNIST",
+    tip: "Handwritten digits (1×28×28, 10 classes)",
+    data: { source: "mnist" },
+  },
+];
+
+function cleanUri(raw: string): string {
+  const s = raw.trim();
+  const m = /^\[[^\]]*\]\(([^)\s]+)\)$/.exec(s);
+  return m ? m[1].trim() : s;
+}
+
+function isRemoteUri(uri: unknown): boolean {
+  if (typeof uri !== "string") return false;
+  const s = cleanUri(uri);
+  return s.startsWith("http://") || s.startsWith("https://");
+}
+
 function DataPanel() {
   const data = useStore((s) => s.job().data);
   const setJob = useStore((s) => s.setJob);
+  const daemon = useStore((s) => s.daemon);
   const src = data.source ?? "synthetic";
+  const [hfInfo, setHfInfo] = useState<{ busy: boolean; res?: HfInspect }>({ busy: false });
+  useEffect(() => setHfInfo({ busy: false }), [src, data.uri, data.subset, data.split_name]);
+
   const set = (k: string, v: any) => {
     const next = { ...data };
     if (v === undefined || v === "") delete next[k];
     else next[k] = v;
     setJob("data", next);
   };
+
+  const inspectHf = () => {
+    if (!data.uri || daemon !== "online") return;
+    setHfInfo({ busy: true });
+    api
+      .hfInspect(data)
+      .then((res) => setHfInfo({ busy: false, res }))
+      .catch((e) => setHfInfo({ busy: false, res: { ok: false, error: e.message ?? String(e) } }));
+  };
+
+  const mapField = (target: "x" | "y", col: string) => {
+    const cur = typeof data.fields === "object" && data.fields ? { ...data.fields } : {};
+    cur[target] = col;
+    set("fields", cur);
+  };
+
+  const hintFor = (k: string): string | undefined => {
+    if (k === "fields") return 'Optional JSON: {"x": "text"} or {"x": "img", "y": "label"}. Leave empty to auto-detect on hf.';
+    if (k === "records")
+      return 'JSON list: {"prompt", "completion"} (sft), {"prompt", "chosen", "rejected"} (preference), {"anchor", "positive", "negative"} (triplets)';
+    if (k === "uri")
+      return src === "hf"
+        ? "Hugging Face dataset repo id (e.g. wikitext, uoft-cs/cifar10, roneneldan/TinyStories)"
+        : "Local path, file:// or http(s):// URL (downloaded and cached automatically)";
+    if (k === "tokenizer") return "Hugging Face tokenizer name or path (e.g. gpt2); omit on text/lm for character-level";
+    if (k === "task") return "auto detects LM, classification, images, or numeric arrays from columns";
+    if (k === "size") return "Optional resize for PIL image columns (e.g. 32 for 32×32)";
+    return undefined;
+  };
+
+  const placeholderFor = (k: string): string => {
+    if (k === "kind") return "classification | reverse";
+    if (k === "uri") return src === "hf" ? "wikitext or org/dataset" : "path or https://...";
+    if (k === "split_name") return "train";
+    if (k === "tokenizer") return src === "text" || src === "hf" ? "optional (e.g. gpt2)" : "e.g. gpt2";
+    if (k === "length") return "128";
+    if (k === "size") return "optional (e.g. 32)";
+    if (k === "fields") return src === "hf" ? "auto" : '{"x": "col", "y": "label"}';
+    return "";
+  };
+
   return (
     <Section title="Data">
+      <div className="mb-2 flex flex-wrap items-center gap-1">
+        <span className="mr-1 text-label text-muted">presets</span>
+        {DATA_PRESETS.map((p) => (
+          <button
+            key={p.label}
+            className="!h-5 !px-1.5 text-label"
+            title={p.tip}
+            onClick={() => setJob("data", { ...p.data, split: data.split })}
+          >
+            {p.label}
+          </button>
+        ))}
+      </div>
       <Row label="source">
         <Select value={src} options={Object.keys(SOURCE_FIELDS)} onChange={(v) => setJob("data", { source: v, split: data.split })} ariaLabel="data source" />
       </Row>
       {SOURCE_FIELDS[src].map((k) => (
-        <Row
-          key={k}
-          label={k}
-          hint={
-            k === "fields"
-              ? 'JSON: {"x": ["col1", "col2"], "y": "label"}'
-              : k === "records"
-                ? 'JSON list: {"prompt", "completion"} (sft), {"prompt", "chosen", "rejected"} (preference), {"anchor", "positive", "negative"} (triplets)'
-                : k === "uri"
-                  ? "path or file:// URI (JSON lines for sft, preference, triplets)"
-                  : k === "tokenizer"
-                    ? "Hugging Face tokenizer name or path"
-                    : undefined
-          }
-        >
-          <Field
-            mono
-            value={data[k] === undefined ? "" : typeof data[k] === "object" ? JSON.stringify(data[k]) : String(data[k])}
-            placeholder={k === "kind" ? "classification | reverse" : ""}
-            onCommit={(v) => {
-              if (JSON_FIELDS.has(k)) {
-                try {
-                  set(k, v ? JSON.parse(v) : undefined);
-                } catch {
-                  /* keep */
-                }
-              } else set(k, num(v) ?? (v || undefined));
-            }}
-          />
+        <Row key={k} label={k} hint={hintFor(k)}>
+          {k === "task" && src === "hf" ? (
+            <Select
+              value={String(data.task ?? "auto")}
+              options={["auto", "lm", "classify", "raw"]}
+              ariaLabel="hf task"
+              onChange={(v) => set("task", v === "auto" ? undefined : v)}
+            />
+          ) : (
+            <Field
+              mono
+              value={data[k] === undefined ? "" : typeof data[k] === "object" ? JSON.stringify(data[k]) : String(data[k])}
+              placeholder={placeholderFor(k)}
+              onCommit={(v) => {
+                if (JSON_FIELDS.has(k)) {
+                  try {
+                    set(k, v ? JSON.parse(v) : undefined);
+                  } catch {
+                    /* keep */
+                  }
+                } else if (k === "uri") {
+                  const cleaned = cleanUri(v);
+                  set(k, cleaned || undefined);
+                } else set(k, num(v) ?? (v || undefined));
+              }}
+            />
+          )}
         </Row>
       ))}
+      {src === "hf" && (
+        <div className="mt-2 mb-2 border-t border-line pt-2">
+          <div className="flex items-center justify-between gap-2">
+            <span className="text-label text-muted">Hugging Face schema</span>
+            <button
+              className="!h-5 !px-2 text-label"
+              disabled={!data.uri || hfInfo.busy || daemon !== "online"}
+              onClick={inspectHf}
+              title="Stream 1 row from the Hub to inspect subsets, splits, and column types"
+            >
+              {hfInfo.busy ? "inspecting…" : "Inspect columns"}
+            </button>
+          </div>
+          {hfInfo.res?.error && <p className="num m-0 mt-1 text-label text-error">{hfInfo.res.error}</p>}
+          {hfInfo.res?.ok && (
+            <div className="mt-1.5 flex flex-col gap-1.5 text-label">
+              {!!hfInfo.res.subsets?.length && (
+                <div className="flex flex-wrap items-center gap-1">
+                  <span className="text-muted">subsets</span>
+                  {hfInfo.res.subsets.slice(0, 8).map((s) => (
+                    <button
+                      key={s}
+                      className="link num"
+                      style={{ color: data.subset === s ? "var(--ink)" : undefined, fontWeight: data.subset === s ? 500 : 400 }}
+                      onClick={() => set("subset", s)}
+                    >
+                      {s}
+                    </button>
+                  ))}
+                </div>
+              )}
+              {!!hfInfo.res.splits?.length && (
+                <div className="flex flex-wrap items-center gap-1">
+                  <span className="text-muted">splits</span>
+                  {hfInfo.res.splits.map((s) => (
+                    <button
+                      key={s}
+                      className="link num"
+                      style={{ color: (data.split_name ?? hfInfo.res?.split) === s ? "var(--ink)" : undefined }}
+                      onClick={() => set("split_name", s)}
+                    >
+                      {s}
+                    </button>
+                  ))}
+                </div>
+              )}
+              {!!hfInfo.res.columns?.length && (
+                <div className="flex flex-col gap-0.5">
+                  {hfInfo.res.columns.map((c) => (
+                    <div key={c.name} className="num flex items-baseline justify-between gap-2" title={c.sample}>
+                      <span className="truncate text-ink">
+                        {c.name} <span className="text-muted">{c.kind}</span>
+                      </span>
+                      <span className="flex shrink-0 gap-1.5">
+                        <button className="link" onClick={() => mapField("x", c.name)} title={`Map ${c.name} to field x`}>
+                          set x
+                        </button>
+                        <button className="link" onClick={() => mapField("y", c.name)} title={`Map ${c.name} to field y`}>
+                          set y
+                        </button>
+                      </span>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+          )}
+        </div>
+      )}
       <Row label="val split">
         <Field mono value={String(data.split?.val ?? 0.1)} onCommit={(v) => set("split", { ...(data.split ?? {}), val: Number(v) })} />
       </Row>
@@ -240,7 +405,12 @@ function PreviewPanel({ preview, refresh }: { preview: PreviewState; refresh: ()
         </button>
       }
     >
-      {!r && !preview.busy && <p className="m-0 text-small text-muted">{preview.why ?? "Load a few samples to check them against the graph."}</p>}
+      {!r && !preview.busy && (
+        <div className="flex flex-wrap items-center gap-2">
+          <p className="m-0 text-small text-muted">{preview.why ?? "Load a few samples to check them against the graph."}</p>
+          <button onClick={refresh}>Load preview</button>
+        </div>
+      )}
       {r?.error && <p className="num m-0 text-small text-error">{r.error}</p>}
       {r?.fields && (
         <>
@@ -333,9 +503,16 @@ interface PreviewState {
   why?: string;
 }
 
-/** Sources that are cheap enough to preview on every change; the rest wait for a click. */
+/** Sources that are cheap enough to preview on every change; remote URLs and HF wait for a click. */
 const AUTO_PREVIEW = new Set(["synthetic", "mnist", "csv", "parquet", "safetensors", "text", "tokens", "sft", "triplets", "preference"]);
 const previewCache = new Map<string, DataPreview>();
+
+function canAutoPreview(data: Record<string, any>): boolean {
+  const src = data.source ?? "synthetic";
+  if (!AUTO_PREVIEW.has(src)) return false;
+  if (isRemoteUri(data.uri)) return false;
+  return true;
+}
 
 function usePreview(): [PreviewState, () => void] {
   const data = useStore((s) => s.job().data);
@@ -357,8 +534,9 @@ function usePreview(): [PreviewState, () => void] {
   useEffect(() => {
     const hit = previewCache.get(key);
     if (hit) return setState({ busy: false, result: hit });
-    setState({ busy: false, why: AUTO_PREVIEW.has(data.source ?? "synthetic") ? undefined : "This source downloads data; load the preview when ready." });
-    if (!AUTO_PREVIEW.has(data.source ?? "synthetic") || daemon !== "online") return;
+    const auto = canAutoPreview(data);
+    setState({ busy: false, why: auto ? undefined : "This source fetches remote data; click Load preview when ready." });
+    if (!auto || daemon !== "online") return;
     const t = setTimeout(load, 500);
     return () => clearTimeout(t);
   }, [key, daemon]);

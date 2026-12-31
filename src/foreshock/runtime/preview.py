@@ -178,6 +178,8 @@ def preflight(data: dict, graph: dict) -> list[dict]:
     """The value and target errors that would crash a run (an index assert, a loss shape error), checked before it is queued."""
     if data.get("source", "synthetic") not in PREFLIGHT:
         return []
+    if _data()._is_url(data.get("uri") or ""):
+        return []
     fields = _load(data)
     if isinstance(fields, str):
         return []  # a data error surfaces in the run itself, with its own traceback
@@ -195,14 +197,24 @@ def _load(data: dict) -> dict | str:
         return f"unknown data source {src!r}"
     if src == "synthetic":
         cfg["n"] = min(cfg.get("n", 4096), ROWS)
-    elif src in ("mnist", "hf", "tokens"):
+    elif src in ("mnist", "hf", "tokens", "text"):
         cfg["limit"] = min(cfg.get("limit") or ROWS, ROWS)
+    if src == "hf" and "streaming" not in cfg:
+        cfg["streaming"] = True
     try:
         fields = d.SOURCES[src](cfg)
         fields = {k: v[:ROWS] for k, v in fields.items()}
         return d._preprocess(fields, cfg.get("preprocess", []))
     except Exception as e:  # noqa: BLE001 - surface the data error, not a 500
         return f"{type(e).__name__}: {e}"
+
+
+def inspect_hf(data: dict) -> dict[str, Any]:
+    """Return subsets, splits and sample columns of a Hugging Face dataset."""
+    try:
+        return _data().inspect_hf(data)
+    except Exception as e:  # noqa: BLE001 - surface the HF lookup error, not a 500
+        return {"ok": False, "error": f"{type(e).__name__}: {e}"}
 
 
 def preview(data: dict, graph: dict | None) -> dict[str, Any]:

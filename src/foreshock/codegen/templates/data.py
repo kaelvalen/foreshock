@@ -11,10 +11,13 @@ from __future__ import annotations
 
 import gzip
 import hashlib
+import itertools
 import json
 import math
 import os
+import re
 import struct
+import urllib.parse
 import urllib.request
 from pathlib import Path
 
@@ -77,10 +80,31 @@ class TokenWindows(Dataset):
 # ------------------------------------------------------------------- sources
 
 
+_MD_LINK_RE = re.compile(r"^\[[^\]]*\]\(([^)\s]+)\)$")
+
+
+def _clean_uri(uri: str) -> str:
+    s = str(uri).strip()
+    m = _MD_LINK_RE.match(s)
+    return m.group(1).strip() if m else s
+
+
+def _is_url(uri: str) -> bool:
+    s = _clean_uri(uri)
+    return s.startswith("http://") or s.startswith("https://")
+
+
 def _uri_path(uri: str) -> Path:
-    if uri.startswith("file://"):
-        uri = uri[len("file://") :]
-    return Path(os.path.expanduser(uri))
+    s = _clean_uri(uri)
+    if s.startswith("http://") or s.startswith("https://"):
+        parsed = urllib.parse.urlparse(s)
+        base = Path(parsed.path).name or "data"
+        safe = re.sub(r"[^A-Za-z0-9._-]+", "_", base)[:64]
+        digest = hashlib.sha256(s.encode("utf-8")).hexdigest()[:16]
+        return _download(s, CACHE / "urls" / f"{digest}_{safe}")
+    if s.startswith("file://"):
+        s = s[len("file://") :]
+    return Path(os.path.expanduser(s))
 
 
 def _ssl_context():
@@ -144,17 +168,54 @@ def _synthetic(cfg: dict) -> dict[str, torch.Tensor]:
     raise ValueError(f"unknown synthetic kind {kind!r}")
 
 
-def _text(cfg: dict) -> dict[str, torch.Tensor]:
-    """Character-level language modelling from a text file: y is x shifted by one."""
-    text = _uri_path(cfg["uri"]).read_text(encoding="utf-8")
-    vocab = sorted(set(text))
-    stoi = {c: i for i, c in enumerate(vocab)}
-    ids = torch.tensor([stoi[c] for c in text], dtype=torch.long)
-    t = cfg.get("length", 128)
+def _pack_lm_ids(ids: list[int], length: int, limit: int | None = None) -> dict[str, torch.Tensor]:
+    """Slice a flat token-id sequence into non-overlapping next-token windows [N, length]."""
+    t = int(length)
     n = (len(ids) - 1) // t
-    x = ids[: n * t].view(n, t)
-    y = ids[1 : n * t + 1].view(n, t)
-    return {"x": x, "y": y}
+    if limit:
+        n = min(n, int(limit))
+    if n <= 0:
+        raise ValueError(f"text has only {len(ids)} tokens, need at least {t + 1} for length={t}")
+    buf = torch.tensor(ids[: n * t + 1], dtype=torch.long)
+    return {"x": buf[:-1].view(n, t), "y": buf[1:].view(n, t)}
+
+
+def _encode_texts_for_lm(texts: list[str], cfg: dict) -> dict[str, torch.Tensor]:
+    length = int(cfg.get("length", 128))
+    limit = cfg.get("limit")
+    need = (int(limit) * length + 1) if limit else None
+    if cfg.get("tokenizer"):
+        tok = tokenizer({"data": cfg})
+        eos = tok.eos_token_id
+        ids: list[int] = []
+        # Tokenize in pieces to avoid single-sequence max-length warnings on large corpora
+        for text in texts:
+            if not text:
+                continue
+            for i in range(0, len(text), 32768):
+                chunk = tok.encode(text[i : i + 32768], add_special_tokens=False)
+                ids.extend(chunk)
+                if need and len(ids) >= need:
+                    break
+            if eos is not None:
+                ids.append(int(eos))
+            if need and len(ids) >= need:
+                break
+        return _pack_lm_ids(ids, length, limit)
+
+    joined = "\n".join(t for t in texts if t)
+    if need and len(joined) > need:
+        joined = joined[: need + length]
+    vocab = sorted(set(joined))
+    stoi = {c: i for i, c in enumerate(vocab)}
+    ids = [stoi[c] for c in joined]
+    return _pack_lm_ids(ids, length, limit)
+
+
+def _text(cfg: dict) -> dict[str, torch.Tensor]:
+    """Language modelling from a text file or HTTP(S) URL: character-level, or BPE when `tokenizer` is set."""
+    text = _uri_path(cfg["uri"]).read_text(encoding="utf-8")
+    return _encode_texts_for_lm([text], cfg)
 
 
 def _tokens(cfg: dict) -> dict[str, torch.Tensor]:
@@ -194,19 +255,205 @@ def _safetensors(cfg: dict) -> dict[str, torch.Tensor]:
     return load_file(str(_uri_path(cfg["uri"])))
 
 
-def _hf(cfg: dict) -> dict[str, torch.Tensor]:
-    import datasets
+def _is_pil_image(val) -> bool:
+    return hasattr(val, "convert") and hasattr(val, "size") and hasattr(val, "mode")
 
-    ds = datasets.load_dataset(cfg["uri"], cfg.get("subset"), split=cfg.get("split_name", "train"))
-    if cfg.get("limit"):
-        ds = ds.select(range(min(cfg["limit"], len(ds))))
-    ds = ds.with_format("numpy")
+
+def _pil_to_tensor(vals: list, cfg: dict) -> torch.Tensor:
+    size = cfg.get("size")
+    mode = cfg.get("mode")
+    out = []
+    for img in vals:
+        if mode:
+            img = img.convert(mode)
+        elif img.mode not in ("L", "RGB"):
+            img = img.convert("RGB")
+        if size:
+            wh = (int(size[1]), int(size[0])) if isinstance(size, (list, tuple)) else (int(size), int(size))
+            img = img.resize(wh)
+        arr = np.asarray(img, dtype=np.float32) / 255.0
+        if arr.ndim == 2:
+            arr = arr[:, :, None]
+        out.append(arr.transpose(2, 0, 1))
+    return torch.from_numpy(np.ascontiguousarray(np.stack(out)))
+
+
+def _infer_hf_fields(rows: list[dict]) -> tuple[str, dict[str, str]]:
+    """Guess task + field mapping from the first row when the user leaves `fields` blank."""
+    sample = rows[0]
+    cols = list(sample.keys())
+    img_col = next((c for c in ("image", "img", "pixel_values") if c in sample and _is_pil_image(sample[c])), None)
+    if img_col is None:
+        img_col = next((c for c in cols if _is_pil_image(sample[c])), None)
+    lbl_col = next((c for c in ("label", "labels", "fine_label", "target", "y") if c in sample), None)
+    if img_col is not None:
+        return "raw", ({"x": img_col, "y": lbl_col} if lbl_col else {"x": img_col})
+    txt_col = next((c for c in ("text", "content", "story", "sentence", "document", "review", "prompt") if c in sample and isinstance(sample[c], str)), None)
+    if txt_col is None:
+        txt_col = next((c for c in cols if isinstance(sample[c], str)), None)
+    if txt_col is not None:
+        if lbl_col is not None and lbl_col != txt_col:
+            return "classify", {"x": txt_col, "y": lbl_col}
+        return "lm", {"x": txt_col}
+    if "x" in sample and "y" in sample:
+        return "raw", {"x": "x", "y": "y"}
+    raise ValueError(f"hf: set `fields` JSON to map columns ({', '.join(cols)}) to inputs")
+
+
+def _hf_rows(cfg: dict) -> list[dict]:
+    try:
+        import datasets
+    except ImportError as e:
+        raise ImportError("hf source requires `datasets`: install with `pip install 'foreshock[data]'`") from e
+
+    uri = _clean_uri(cfg["uri"])
+    subset = cfg.get("subset") or None
+    split = cfg.get("split_name") or "train"
+    limit = int(cfg["limit"]) if cfg.get("limit") else None
+    want_stream = bool(cfg.get("streaming")) or limit is not None
+
+    if want_stream:
+        try:
+            ds = datasets.load_dataset(uri, subset, split=split, streaming=True)
+            it = itertools.islice(ds, limit) if limit else ds
+            rows = list(it)
+            if rows:
+                return rows
+        except Exception:
+            if cfg.get("streaming"):
+                raise
+
+    ds = datasets.load_dataset(uri, subset, split=split)
+    if limit:
+        ds = ds.select(range(min(limit, len(ds))))
+    return [ds[i] for i in range(len(ds))]
+
+
+def _hf_col_tensor(vals: list, field_name: str, cfg: dict) -> torch.Tensor:
+    first = next((v for v in vals if v is not None), None)
+    if first is None:
+        raise ValueError(f"hf: column for field {field_name!r} has no values")
+    if _is_pil_image(first):
+        return _pil_to_tensor(vals, cfg)
+    if isinstance(first, str):
+        # String labels → sorted class indices; string inputs require a tokenizer or task="lm"
+        if field_name != "x":
+            classes = sorted(set(vals))
+            idx = {c: i for i, c in enumerate(classes)}
+            return torch.tensor([idx[v] for v in vals], dtype=torch.long)
+        raise ValueError(
+            f"hf: field {field_name!r} is text; set `task` to 'lm' (character or BPE) or set `tokenizer` (e.g. gpt2)"
+        )
+    arr = np.stack([np.asarray(v) for v in vals])
+    t = torch.from_numpy(np.ascontiguousarray(arr))
+    if t.dtype in (torch.int32, torch.int64, torch.uint8, torch.int16) and (field_name != "x" or t.ndim == 2):
+        return t.long()
+    return t.float()
+
+
+def _hf(cfg: dict) -> dict[str, torch.Tensor]:
+    """Load a Hugging Face dataset: text LM (char/BPE), text classification, PIL images, or numeric arrays."""
+    rows = _hf_rows(cfg)
+    if not rows:
+        raise ValueError("hf: dataset split is empty")
+
+    task = cfg.get("task") or "auto"
+    fields = cfg.get("fields")
+    if not fields:
+        guessed_task, fields = _infer_hf_fields(rows)
+        if task == "auto":
+            task = guessed_task
+    elif task == "auto":
+        x_col = fields.get("x")
+        if isinstance(x_col, str) and x_col in rows[0] and isinstance(rows[0][x_col], str):
+            task = "classify" if "y" in fields else "lm"
+        else:
+            task = "raw"
+
+    if task == "lm":
+        col = fields.get("x") if isinstance(fields, dict) else None
+        if not col:
+            _, inferred = _infer_hf_fields(rows)
+            col = inferred["x"]
+        texts = [str(r[col]) for r in rows if r.get(col)]
+        return _encode_texts_for_lm(texts, cfg)
+
+    if task == "classify":
+        x_col = fields["x"]
+        tok = tokenizer({"data": cfg})
+        if tok.pad_token_id is None and tok.eos_token_id is not None:
+            tok.pad_token = tok.eos_token
+        max_len = int(cfg.get("length") or cfg.get("max_length") or 128)
+        enc = tok(
+            [str(r[x_col]) for r in rows],
+            padding="max_length",
+            truncation=True,
+            max_length=max_len,
+            return_tensors="pt",
+        )
+        out: dict[str, torch.Tensor] = {"x": enc["input_ids"].long(), "mask": enc["attention_mask"].long()}
+        for f, col in fields.items():
+            if f == "x":
+                continue
+            out[f] = _hf_col_tensor([r[col] for r in rows], f, cfg)
+        return out
+
     out = {}
-    for f, col in cfg["fields"].items():
-        arr = np.stack([np.asarray(v) for v in ds[col]])
-        t = torch.from_numpy(arr)
-        out[f] = t.long() if t.dtype in (torch.int32, torch.int64, torch.uint8) and f != "x" else t.float()
+    for f, col in fields.items():
+        if isinstance(col, list):
+            arr = np.stack([[r[c] for c in col] for r in rows])
+            t = torch.from_numpy(np.ascontiguousarray(arr))
+            out[f] = t.float()
+        else:
+            out[f] = _hf_col_tensor([r[col] for r in rows], f, cfg)
     return out
+
+
+def inspect_hf(cfg: dict) -> dict:
+    """Fast metadata lookup for a Hugging Face dataset: subsets, splits, and sample column types."""
+    try:
+        import datasets
+    except ImportError as e:
+        raise ImportError("hf source requires `datasets`: install with `pip install 'foreshock[data]'`") from e
+
+    uri = _clean_uri(cfg["uri"])
+    if not uri:
+        raise ValueError("enter a Hugging Face dataset id first (e.g. wikitext, uoft-cs/cifar10)")
+    subsets: list[str] = []
+    try:
+        subsets = list(datasets.get_dataset_config_names(uri))
+    except Exception:
+        subsets = []
+    subset = cfg.get("subset") or (subsets[0] if len(subsets) == 1 else None)
+    splits: list[str] = []
+    try:
+        splits = list(datasets.get_dataset_split_names(uri, subset))
+    except Exception:
+        splits = []
+    split = cfg.get("split_name") or (splits[0] if splits else "train")
+    ds = datasets.load_dataset(uri, subset, split=split, streaming=True)
+    row = next(iter(ds), None)
+    cols = []
+    if row:
+        for name, val in row.items():
+            if _is_pil_image(val):
+                kind = f"image {val.size[0]}×{val.size[1]} {val.mode}"
+                sample = f"PIL {val.mode}"
+            elif isinstance(val, str):
+                kind = "text"
+                sample = val[:60].replace("\n", " ") + ("…" if len(val) > 60 else "")
+            elif isinstance(val, (int, np.integer)):
+                kind = "int"
+                sample = str(int(val))
+            elif isinstance(val, (float, np.floating)):
+                kind = "float"
+                sample = f"{float(val):.4g}"
+            else:
+                arr = np.asarray(val)
+                kind = f"array {list(arr.shape)} {arr.dtype}"
+                sample = str(val)[:60]
+            cols.append({"name": name, "kind": kind, "sample": sample})
+    return {"ok": True, "uri": uri, "subsets": subsets, "splits": splits, "split": split, "subset": subset, "columns": cols}
 
 
 def _imagefolder(cfg: dict) -> dict[str, torch.Tensor]:
