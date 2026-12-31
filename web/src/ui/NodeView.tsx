@@ -216,7 +216,7 @@ function NodeViewImpl({ data, selected }: NodeProps & { data: NodeData }) {
           )}
           {prof ? (
             <span className="num shrink-0 text-[10.5px] text-ink">
-              {(100 * prof.share).toFixed(0)}% {prof.ms.toFixed(1)}ms
+              {(100 * prof.share).toFixed(0)}%, {prof.ms.toFixed(1)} ms
             </span>
           ) : count && count.total > 0 ? (
             <span className="num shrink-0 text-[10.5px] text-muted" title={`${count.total.toLocaleString()} params (${count.trainable.toLocaleString()} trainable)`}>
