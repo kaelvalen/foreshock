@@ -3,6 +3,7 @@
 
 import type { Adapt, Graph, Node, Position } from "./types";
 import { TYPES, expandDefaults, linearTargetsOf, outFeaturesOf } from "./registry";
+import { instantiate } from "./args";
 
 export interface Body {
   nodes: Node[];
@@ -299,11 +300,243 @@ export function groupIntoSubgraph(
   const layout = (next.layout ?? {}) as Record<string, Position>;
   const pos = ids.map((id) => layout[id]).filter(Boolean);
   const at = pos.length ? { x: Math.min(...pos.map((p) => p.x)), y: Math.min(...pos.map((p) => p.y)) } : { x: 0, y: 0 };
-  next.subgraphs = { ...(next.subgraphs ?? {}), [name]: { nodes: bodyNodes, edges: bodyEdges } };
+  const subBody: Body = { nodes: bodyNodes, edges: bodyEdges };
+  subBody.layout = autoLayout(subBody, false);
+  next.subgraphs = { ...(next.subgraphs ?? {}), [name]: subBody };
   next.nodes = [...next.nodes.filter((n) => !sel.has(n.id)), { id: name, type: "Subgraph", params: { graph: name, repeat: 1 } }];
   next.edges = [...edges.filter(([s, d]) => !sel.has(s.split(".")[0]) && !sel.has(d.split(".")[0])), ...instEdges];
   next.layout = { ...Object.fromEntries(Object.entries(layout).filter(([k]) => !sel.has(k))), [name]: at };
   return next;
+}
+
+export interface SubgraphUsage {
+  scope: string;
+  id: string;
+  label?: string;
+  args?: Record<string, unknown>;
+}
+
+/** Every Subgraph node across the top-level graph and all nested blocks that instantiates `name`. */
+export function subgraphUsages(g: Graph, name: string): SubgraphUsage[] {
+  const out: SubgraphUsage[] = [];
+  const scan = (scope: string, nodes: Node[]) => {
+    for (const n of nodes) {
+      if (n.type !== "Subgraph") continue;
+      const p = (n.params ?? {}) as Record<string, any>;
+      if (p.graph === name) out.push({ scope, id: n.id, label: n.label, args: p.args });
+    }
+  };
+  scan("", g.nodes);
+  for (const [s, b] of Object.entries(g.subgraphs ?? {})) scan(s, b.nodes);
+  return out;
+}
+
+/** Create a new starter block definition (Input → Output) and place one instance in `scope`. */
+export function createSubgraph(
+  g: Graph,
+  scope: string,
+  baseName: string,
+  at: Position,
+  opts?: { shape?: (string | number)[]; dtype?: string },
+): [Graph, string, string] {
+  let next = clone(g);
+  next.subgraphs = next.subgraphs ?? {};
+  const subName = freeName(new Set(Object.keys(next.subgraphs)), baseName || "block");
+  const subBody: Body = {
+    nodes: [
+      { id: "x", type: "Input", params: { shape: opts?.shape ?? ["B", "T", 64], ...(opts?.dtype ? { dtype: opts.dtype } : {}) } },
+      { id: "out", type: "Output" },
+    ],
+    edges: [["x.out", "out.in"]],
+  };
+  subBody.layout = autoLayout(subBody, false);
+  next.subgraphs[subName] = subBody as any;
+  let id = "";
+  next = withBody(next, scope, (b) => {
+    id = freeName(new Set(b.nodes.map((n) => n.id)), subName);
+    b.nodes.push({ id, type: "Subgraph", params: { graph: subName, repeat: 1 } });
+    b.layout = { ...(b.layout ?? {}), [id]: freeSpot(b.layout, at) };
+  });
+  return [next, id, subName];
+}
+
+/** Place an instance of an existing block `subName` into `scope`. */
+export function addSubgraphInstance(g: Graph, scope: string, subName: string, at: Position): [Graph, string] {
+  if (!g.subgraphs?.[subName]) return [g, ""];
+  let id = "";
+  const next = withBody(g, scope, (b) => {
+    id = freeName(new Set(b.nodes.map((n) => n.id)), subName);
+    b.nodes.push({ id, type: "Subgraph", params: { graph: subName, repeat: 1 } });
+    b.layout = { ...(b.layout ?? {}), [id]: freeSpot(b.layout, at) };
+  });
+  return [next, id];
+}
+
+/** Rename a block definition and update every Subgraph instance referencing it across all scopes. */
+export function renameSubgraph(g: Graph, oldName: string, newName: string): Graph {
+  if (!/^[A-Za-z_][A-Za-z0-9_-]*$/.test(newName) || oldName === newName) return g;
+  if (!g.subgraphs?.[oldName] || g.subgraphs?.[newName]) return g;
+  const next = clone(g);
+  const entries = Object.entries(next.subgraphs!).map(([k, v]) => [k === oldName ? newName : k, v]);
+  next.subgraphs = Object.fromEntries(entries);
+  const rewrite = (nodes: Node[]) => {
+    for (const n of nodes) {
+      if (n.type === "Subgraph" && (n.params as any)?.graph === oldName) {
+        n.params = { ...(n.params ?? {}), graph: newName };
+      }
+    }
+  };
+  rewrite(next.nodes);
+  for (const b of Object.values(next.subgraphs ?? {})) rewrite(b.nodes);
+  return next;
+}
+
+/** Clone a shared block definition so `nodeId` in `scope` gets its own independent copy. */
+export function duplicateSubgraph(g: Graph, scope: string, nodeId: string, preferred?: string): [Graph, string] {
+  const b = getBody(g, scope);
+  const inst = b.nodes.find((n) => n.id === nodeId);
+  const oldName = inst?.type === "Subgraph" ? ((inst.params as any)?.graph as string | undefined) : undefined;
+  if (!oldName || !g.subgraphs?.[oldName]) return [g, ""];
+  const next = clone(g);
+  const newName = freeName(new Set(Object.keys(next.subgraphs!)), preferred || `${oldName}_copy`);
+  next.subgraphs![newName] = clone(next.subgraphs![oldName]);
+  const updated = withBody(next, scope, (body) => {
+    const target = body.nodes.find((n) => n.id === nodeId);
+    if (target) target.params = { ...(target.params ?? {}), graph: newName };
+  });
+  return [updated, newName];
+}
+
+/** Remove an unused block definition from the graph. */
+export function deleteSubgraph(g: Graph, name: string): Graph {
+  if (!g.subgraphs?.[name] || subgraphUsages(g, name).length > 0) return g;
+  const next = clone(g);
+  delete next.subgraphs![name];
+  if (!Object.keys(next.subgraphs!).length) delete next.subgraphs;
+  return next;
+}
+
+/** Delete a block parameter from a definition and strip stale overrides from every instance. */
+export function removeSubgraphParam(g: Graph, name: string, key: string): Graph {
+  const def = g.subgraphs?.[name] as (Body & { params?: Record<string, unknown> }) | undefined;
+  if (!def?.params || !(key in def.params)) return g;
+  const next = clone(g);
+  const d = next.subgraphs![name] as any;
+  delete d.params[key];
+  if (!Object.keys(d.params).length) delete d.params;
+  const strip = (nodes: Node[]) => {
+    for (const n of nodes) {
+      if (n.type !== "Subgraph" || (n.params as any)?.graph !== name) continue;
+      const args = (n.params as any)?.args;
+      if (args && key in args) {
+        delete args[key];
+        if (!Object.keys(args).length) delete (n.params as any).args;
+      }
+    }
+  };
+  strip(next.nodes);
+  for (const body of Object.values(next.subgraphs ?? {})) strip(body.nodes);
+  return next;
+}
+
+/** Dissolve a single-repeat Subgraph instance back into flat nodes in `scope`, resolving `$params`. */
+export function ungroupSubgraph(g: Graph, scope: string, nodeId: string): [Graph, string[]] {
+  const parent = getBody(g, scope);
+  const inst = parent.nodes.find((n) => n.id === nodeId);
+  if (!inst || inst.type !== "Subgraph") return [g, []];
+  const p = (inst.params ?? {}) as Record<string, any>;
+  if ((p.repeat ?? 1) > 1) return [g, []];
+  const rawDef = g.subgraphs?.[p.graph];
+  if (!rawDef) return [g, []];
+
+  let def: any;
+  try {
+    def = instantiate(rawDef as any, p.args);
+  } catch {
+    def = clone(rawDef);
+  }
+  const innerNodes: Node[] = def.nodes ?? [];
+  const innerEdges: [string, string][] = def.edges ?? [];
+  const inIds = new Set(innerNodes.filter((n) => n.type === "Input").map((n) => n.id));
+  const outIds = new Set(innerNodes.filter((n) => n.type === "Output").map((n) => n.id));
+  const kept = innerNodes.filter((n) => !inIds.has(n.id) && !outIds.has(n.id));
+
+  let freshIds: string[] = [];
+  const next = withBody(g, scope, (b) => {
+    const taken = new Set(b.nodes.filter((n) => n.id !== nodeId).map((n) => n.id));
+    const idMap = new Map<string, string>();
+    for (const n of kept) {
+      const id = freeName(taken, n.id);
+      taken.add(id);
+      idMap.set(n.id, id);
+    }
+
+    // External edges feeding the instance's inputs and consuming its outputs
+    const extIn = new Map<string, string>();
+    const extOut = new Map<string, string[]>();
+    for (const [s, d] of b.edges) {
+      const [sn, sp] = [s.slice(0, s.lastIndexOf(".")), s.slice(s.lastIndexOf(".") + 1)];
+      const [dn, dp] = [d.slice(0, d.lastIndexOf(".")), d.slice(d.lastIndexOf(".") + 1)];
+      if (dn === nodeId) extIn.set(dp, s);
+      if (sn === nodeId) (extOut.get(sp) ?? (extOut.set(sp, []), extOut.get(sp)!)).push(d);
+    }
+
+    // Map internal outputs to the inner source ref feeding each Output node
+    const innerOutSrc = new Map<string, string>();
+    for (const [s, d] of innerEdges) {
+      const [dn] = [d.slice(0, d.lastIndexOf("."))];
+      if (outIds.has(dn)) innerOutSrc.set(dn, s);
+    }
+
+    const resolveSrc = (ref: string): string | null => {
+      const [sn, sp] = [ref.slice(0, ref.lastIndexOf(".")), ref.slice(ref.lastIndexOf(".") + 1)];
+      if (inIds.has(sn)) return extIn.get(sn) ?? null;
+      const mapped = idMap.get(sn);
+      return mapped ? `${mapped}.${sp}` : null;
+    };
+
+    const newEdges: [string, string][] = [];
+    // Internal edges between kept nodes or from Input → kept
+    for (const [s, d] of innerEdges) {
+      const [dn, dp] = [d.slice(0, d.lastIndexOf(".")), d.slice(d.lastIndexOf(".") + 1)];
+      if (outIds.has(dn)) continue;
+      const rs = resolveSrc(s);
+      const md = idMap.get(dn);
+      if (rs && md) newEdges.push([rs, `${md}.${dp}`]);
+    }
+    // Reconnect external consumers of each Output port
+    for (const [outPort, dsts] of extOut) {
+      const innerSrc = innerOutSrc.get(outPort);
+      const rs = innerSrc ? resolveSrc(innerSrc) : null;
+      if (rs) for (const d of dsts) newEdges.push([rs, d]);
+    }
+
+    // Place ungrouped nodes around the instance's former position
+    const anchor = b.layout?.[nodeId] ?? { x: 0, y: 0 };
+    const innerLayout: Record<string, Position> = def.layout && Object.keys(def.layout).length ? def.layout : autoLayout({ nodes: innerNodes, edges: innerEdges }, false);
+    const keptPos = kept.map((n) => innerLayout[n.id]).filter(Boolean);
+    const minX = keptPos.length ? Math.min(...keptPos.map((q) => q.x)) : 0;
+    const minY = keptPos.length ? Math.min(...keptPos.map((q) => q.y)) : 0;
+
+    b.nodes = b.nodes.filter((n) => n.id !== nodeId);
+    b.edges = b.edges.filter(([s, d]) => s.slice(0, s.lastIndexOf(".")) !== nodeId && d.slice(0, d.lastIndexOf(".")) !== nodeId);
+    b.layout = { ...(b.layout ?? {}) };
+    delete b.layout[nodeId];
+
+    for (const n of kept) {
+      const m = clone(n);
+      m.id = idMap.get(n.id)!;
+      if (m.type === "Linear" && (m.params as any)?.tie_to && idMap.has((m.params as any).tie_to)) {
+        m.params = { ...m.params, tie_to: idMap.get((m.params as any).tie_to) };
+      }
+      b.nodes.push(m);
+      const lp = innerLayout[n.id] ?? { x: minX, y: minY };
+      b.layout[m.id] = { x: snap(anchor.x + (lp.x - minX)), y: snap(anchor.y + (lp.y - minY)) };
+    }
+    b.edges.push(...newEdges);
+    freshIds = [...idMap.values()];
+  });
+  return [next, freshIds];
 }
 
 // ------------------------------------------------------------ templates

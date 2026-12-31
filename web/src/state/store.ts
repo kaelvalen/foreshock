@@ -4,9 +4,9 @@
 
 import { create } from "zustand";
 import { ApiError, Health, NightCheck, RunEvent, RunRecord, api, streamRun, streamStatus } from "../api/client";
-import { Analysis, analyze } from "../ir/analyze";
+import { Analysis, analyze, analyzeSubgraphInstance } from "../ir/analyze";
 import examples from "../ir/examples.json";
-import { Clip, copySelection, ensureLayout, pasteClip } from "../ir/ops";
+import { Clip, copySelection, ensureLayout, pasteClip, renameSubgraph } from "../ir/ops";
 import templates from "../ir/templates.json";
 import type { Graph } from "../ir/types";
 
@@ -100,9 +100,13 @@ interface State {
   undo: () => void;
   redo: () => void;
   select: (ids: string[], edges?: [string, string][]) => void;
-  setScope: (scope: string) => void;
+  setScope: (scope: string, from?: { scope: string; id: string } | null) => void;
   /** the bodies entered to reach `scope`, outermost first (blocks inside blocks) */
   scopeTrail: string[];
+  /** optional caller instance whose args/shapes preview the open block */
+  scopeInstance: { scope: string; id: string } | null;
+  setScopeInstance: (from: { scope: string; id: string } | null) => void;
+  renameBlock: (oldName: string, newName: string) => void;
   /** one level up: the enclosing block, or the top-level graph */
   leaveScope: () => void;
   setJob: (part: "data" | "train" | "init", value: Record<string, any>) => void;
@@ -267,12 +271,35 @@ export const useStore = create<State>((set, get) => {
     },
 
     scopeTrail: [],
-    setScope: (scope) => {
+    scopeInstance: null,
+    setScope: (scope, from = null) => {
       const { scopeTrail: trail, scope: here } = get();
       const body = here ? get().graph().subgraphs?.[here] : get().graph();
       const inside = !!body?.nodes.some((n) => n.type === "Subgraph" && (n.params as any)?.graph === scope);
       const next = !scope ? [] : trail.includes(scope) ? trail.slice(0, trail.indexOf(scope) + 1) : inside && here ? [...trail, scope] : [scope];
-      set({ scope, scopeTrail: next, selection: [], selectedEdges: [] });
+      set({ scope, scopeTrail: next, scopeInstance: scope ? from : null, selection: [], selectedEdges: [] });
+    },
+    setScopeInstance: (from) => set({ scopeInstance: from }),
+    renameBlock: (oldName, newName) => {
+      const trimmed = newName.trim();
+      if (!trimmed || trimmed === oldName) return;
+      const g0 = get().graph();
+      if (!g0.subgraphs?.[oldName]) return;
+      if (g0.subgraphs?.[trimmed]) {
+        get().notify(`block '${trimmed}' already exists`, true);
+        return;
+      }
+      if (!/^[A-Za-z_][A-Za-z0-9_-]*$/.test(trimmed)) {
+        get().notify("block name must start with a letter or _ and use only letters, digits, _ or -", true);
+        return;
+      }
+      get().apply(`rename block ${oldName} → ${trimmed}`, (g) => renameSubgraph(g, oldName, trimmed));
+      const { scope, scopeTrail, scopeInstance } = get();
+      set({
+        scope: scope === oldName ? trimmed : scope,
+        scopeTrail: scopeTrail.map((s) => (s === oldName ? trimmed : s)),
+        scopeInstance: scopeInstance ? { ...scopeInstance, scope: scopeInstance.scope === oldName ? trimmed : scopeInstance.scope } : null,
+      });
     },
     leaveScope: () => get().setScope(get().scopeTrail.at(-2) ?? ""),
 
@@ -421,7 +448,7 @@ export const useStore = create<State>((set, get) => {
     switchVariant: (name) => {
       const p = get().project;
       if (!p.variants[name]) return;
-      set({ project: { ...p, active: name }, selection: [], scope: "", scopeTrail: [] });
+      set({ project: { ...p, active: name }, selection: [], scope: "", scopeTrail: [], scopeInstance: null });
       reanalyze();
       persist();
     },
@@ -434,7 +461,7 @@ export const useStore = create<State>((set, get) => {
 
     loadProject: (p) => {
       for (const v of Object.values(p.variants)) v.graph = ensureLayout(v.graph);
-      set({ project: p, past: [], future: [], selection: [], scope: "", scopeTrail: [], activeRun: null, compare: [] });
+      set({ project: p, past: [], future: [], selection: [], scope: "", scopeTrail: [], scopeInstance: null, activeRun: null, compare: [] });
       reanalyze();
       get().refreshRuns();
       persist();
@@ -618,4 +645,22 @@ export function useAnalysis(): Analysis {
     if (r && r.graphKey === graphKey(g) && r.analysis.signatures && Object.keys(r.analysis.signatures).length) return r.analysis as Analysis;
     return s.local;
   });
+}
+
+/** Analysis for the currently visible scope; inside a block, reflects `scopeInstance` when selected. */
+export function useScopeAnalysis(): Analysis {
+  const scope = useStore((s) => s.scope);
+  const scopeInstance = useStore((s) => s.scopeInstance);
+  const graph = useStore((s) => s.graph());
+  const full = useAnalysis();
+  if (!scope) return full;
+  if (scopeInstance) {
+    const parentBody = scopeInstance.scope ? graph.subgraphs?.[scopeInstance.scope] : graph;
+    const caller = parentBody?.nodes.find((n) => n.id === scopeInstance.id);
+    if (caller?.type === "Subgraph" && (caller.params as any)?.graph === scope) {
+      const preview = analyzeSubgraphInstance(graph, full, scopeInstance.scope, scopeInstance.id);
+      if (preview) return preview;
+    }
+  }
+  return full.subgraphs?.[scope] ?? full;
 }

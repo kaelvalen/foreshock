@@ -93,6 +93,40 @@ export function analyze(graph: Graph): Analysis {
   return body(graph.nodes, graph.edges as [string, string][], graph.subgraphs ?? {}, true);
 }
 
+/**
+ * Analyze a subgraph body as seen through one specific Subgraph caller instance:
+ * resolves `$params` with that instance's `args` and binds its incoming edge shapes.
+ */
+export function analyzeSubgraphInstance(
+  graph: Graph,
+  parentAnalysis: Analysis,
+  callerScope: string,
+  callerId: string,
+): Analysis | null {
+  const parentBody = callerScope ? graph.subgraphs?.[callerScope] : graph;
+  const caller = parentBody?.nodes.find((n) => n.id === callerId);
+  if (!caller || caller.type !== "Subgraph") return null;
+  const p = (caller.params ?? {}) as Record<string, any>;
+  const raw = graph.subgraphs?.[p.graph];
+  if (!raw) return null;
+  const scopeAnalysis = callerScope ? parentAnalysis.subgraphs?.[callerScope] : parentAnalysis;
+  const bound: Record<string, TensorType> = {};
+  for (const m of raw.nodes) {
+    if (m.type !== "Input") continue;
+    const t = scopeAnalysis?.ports?.[`${callerId}.${m.id}`];
+    if (t) bound[m.id] = t;
+  }
+  try {
+    const inst = instantiate(raw as any, p.args);
+    return body(inst.nodes, inst.edges as [string, string][], graph.subgraphs ?? {}, false, Object.keys(bound).length ? bound : undefined, [p.graph]);
+  } catch (e) {
+    if (e instanceof ArgError) {
+      return finish({ issues: [issue("block_param", e.message)], ports: {}, params: {}, order: [], signatures: {}, losses: [], subgraphs: {} });
+    }
+    throw e;
+  }
+}
+
 function signature(n: Node, subgraphs: Graph["subgraphs"] & object): Signature {
   const p = (n.params ?? {}) as Record<string, any>;
   if (n.type === "Subgraph") {

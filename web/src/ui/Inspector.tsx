@@ -4,10 +4,11 @@ import { keepTyping, shortcut } from "./keys";
 import { Select } from "./Select";
 import { api } from "../api/client";
 import { adaptDefaults, splitRef, type Issue } from "../ir/analyze";
-import { bulkAdapt, getBody, renameNode, setParam, updateNode } from "../ir/ops";
+import { bulkAdapt, getBody, removeSubgraphParam, renameNode, setParam, subgraphUsages, updateNode } from "../ir/ops";
 import { FAMILIES, TYPES, expandDefaults, linearTargetsOf, outFeaturesOf, weightsOf } from "../ir/registry";
 import type { Adapt, Node } from "../ir/types";
-import { useAnalysis, useIssues, useStore } from "../state/store";
+import { useScopeAnalysis, useIssues, useStore } from "../state/store";
+import { groupSelection, makeBlockUnique, removeUnusedBlock, ungroupBlock } from "./blocks";
 import { ModelOverview } from "./JobPanel";
 import { NodeScope } from "../scope/NodeScope";
 
@@ -94,26 +95,44 @@ function ParamInput({ node, k }: { node: Node; k: string }) {
   const params = (node.params ?? {}) as Record<string, any>;
   const v = k in params ? params[k] : spec.default;
   const set = (val: unknown) => apply(`${node.id}.${k} = ${JSON.stringify(val)}`, (g) => setParam(g, scope, node.id, k, val));
+  const isExpr = typeof v === "string" && v.startsWith("$");
 
   switch (spec.kind) {
     case "bool":
+      if (isExpr) {
+        return (
+          <Field
+            mono
+            value={v}
+            onCommit={(s) => {
+              const t = s.trim();
+              if (t.startsWith("$")) set(t);
+              else if (t === "true") set(true);
+              else if (t === "false") set(false);
+            }}
+          />
+        );
+      }
       return <input type="checkbox" checked={!!v} onChange={(e) => set(e.target.checked)} />;
     case "choice":
+      if (isExpr) return <Field mono value={v} onCommit={(s) => s.trim() && set(s.trim())} />;
       return (
         <Select value={String(v)} options={spec.choices!.map(String)} onChange={set} ariaLabel={k} />
       );
     case "shape":
-      return <Field mono value={Array.isArray(v) ? v.join(", ") : ""} onCommit={(s) => set(parseShape(s))} placeholder="B, 784" />;
+      return <Field mono value={Array.isArray(v) ? v.join(", ") : ""} onCommit={(s) => set(parseShape(s))} placeholder={scope ? "B, T, $D" : "B, 784"} />;
     case "int":
     case "float":
       return (
         <Field
           mono
           value={v === null || v === undefined ? "" : String(v)}
-          placeholder={spec.required ? "required" : "default"}
+          placeholder={spec.required ? (scope ? "number or $param" : "required") : scope ? "default or $param" : "default"}
           onCommit={(s) => {
-            if (s.trim() === "") return set(spec.required ? null : undefined);
-            const n = Number(s);
+            const trimmed = s.trim();
+            if (trimmed === "") return set(spec.required ? null : undefined);
+            if (scope && trimmed.startsWith("$")) return set(trimmed);
+            const n = Number(trimmed);
             if (!Number.isNaN(n)) set(n);
           }}
         />
@@ -181,7 +200,7 @@ function BlockArgs({ node }: { node: Node }) {
 function PythonPanel({ node }: { node: Node }) {
   const scope = useStore((s) => s.scope);
   const apply = useStore((s) => s.apply);
-  const analysis = useAnalysis();
+  const a = useScopeAnalysis();
   const p = (node.params ?? {}) as Record<string, any>;
   const [code, setCode] = useState<string>(p.code ?? "");
   const [result, setResult] = useState<any>(null);
@@ -208,7 +227,6 @@ function PythonPanel({ node }: { node: Node }) {
       const sigResp = await api.python(params);
       let resp = sigResp;
       if (sigResp.ok) {
-        const a = scope ? analysis.subgraphs?.[scope] : analysis;
         const inputs: Record<string, any> = {};
         for (const port of sigResp.signature.inputs) {
           const t = a?.ports?.[`${node.id}.${port}`];
@@ -369,8 +387,7 @@ function AdaptPanel({ node }: { node: Node }) {
 function TrainPanel({ node }: { node: Node }) {
   const scope = useStore((s) => s.scope);
   const apply = useStore((s) => s.apply);
-  const analysis = useAnalysis();
-  const a = scope ? analysis.subgraphs?.[scope] : analysis;
+  const a = useScopeAnalysis();
   const count = a?.params?.[node.id];
   const weights = Object.keys(weightsOf(node.type, expandDefaults(node.type, node.params as any)));
   const frozen = new Set(node.frozen_params ?? []);
@@ -423,9 +440,8 @@ function NodePanel({ node }: { node: Node }) {
   const select = useStore((s) => s.select);
   const setScope = useStore((s) => s.setScope);
   const focus = useStore((s) => s.inspectorFocus);
-  const analysis = useAnalysis();
+  const a = useScopeAnalysis();
   const allIssues = useIssues();
-  const a = scope ? analysis.subgraphs?.[scope] : analysis;
   const issues = (scope ? (a?.issues ?? []) : allIssues).filter((i) => i.node === node.id && i.severity !== "peer");
   const t = TYPES[node.type];
   const sig = a?.signatures?.[node.id];
@@ -436,6 +452,9 @@ function NodePanel({ node }: { node: Node }) {
   const graph = useStore((s) => s.graph());
   const body = getBody(graph, scope);
   const source = (port: string) => body.edges.find((e) => e[1] === `${node.id}.${port}`)?.[0];
+  const subName = node.type === "Subgraph" ? ((node.params as any)?.graph as string | undefined) : undefined;
+  const subUsages = subName ? subgraphUsages(graph, subName) : [];
+  const subRepeat = node.type === "Subgraph" ? ((node.params as any)?.repeat ?? 1) : 1;
 
   return (
     <>
@@ -459,10 +478,27 @@ function NodePanel({ node }: { node: Node }) {
           />
         </Row>
         <p className="m-0 mt-2 text-small text-muted">{t?.doc}</p>
-        {node.type === "Subgraph" && (
-          <button className="mt-2" onClick={() => setScope((node.params as any).graph)}>
-            Open block ↵
-          </button>
+        {node.type === "Subgraph" && subName && graph.subgraphs?.[subName] && (
+          <div className="mt-2 flex flex-wrap gap-1.5">
+            <button className="primary" onClick={() => setScope(subName, { scope, id: node.id })}>
+              Open block ↵
+            </button>
+            <button
+              disabled={subRepeat > 1}
+              title={subRepeat > 1 ? "Set repeat = 1 before ungrouping this block" : "Inline this block's nodes into the current graph"}
+              onClick={() => ungroupBlock(node.id)}
+            >
+              Ungroup
+            </button>
+            {subUsages.length > 1 && (
+              <button
+                title={`Shared by ${subUsages.length} instances. Clone '${subName}' so edits only affect ${node.id}.`}
+                onClick={() => makeBlockUnique(node.id)}
+              >
+                Make unique
+              </button>
+            )}
+          </div>
         )}
       </div>
       <NodeScope nodeId={node.id} />
@@ -556,8 +592,7 @@ export function Inspector() {
 function MultiPanel({ ids }: { ids: string[] }) {
   const scope = useStore((s) => s.scope);
   const apply = useStore((s) => s.apply);
-  const analysis = useAnalysis();
-  const a = scope ? analysis.subgraphs?.[scope] : analysis;
+  const a = useScopeAnalysis();
   const total = ids.reduce((s, id) => s + (a?.params?.[id]?.total ?? 0), 0);
   const trainable = ids.reduce((s, id) => s + (a?.params?.[id]?.trainable ?? 0), 0);
   const setAll = (fn: (n: Node) => void, label: string) =>
@@ -571,7 +606,7 @@ function MultiPanel({ ids }: { ids: string[] }) {
       <div className="mt-3 flex flex-wrap gap-1">
         <button onClick={() => setAll((n) => (n.trainable = false), "freeze selection")}>Freeze</button>
         <button onClick={() => setAll((n) => delete n.trainable, "unfreeze selection")}>Unfreeze</button>
-        <button onClick={() => window.dispatchEvent(new CustomEvent("ws:command", { detail: "group" }))}>Group into block</button>
+        <button className="primary" onClick={groupSelection}>Group into block</button>
       </div>
       <p className="mt-3 text-small text-muted">{shortcut("K", { verbose: true })} for bulk modifiers (LoRA on every attention q/v, every Linear…).</p>
     </div>
@@ -579,60 +614,142 @@ function MultiPanel({ ids }: { ids: string[] }) {
 }
 
 
-/** Inside a block with nothing selected: what the block is and its parameter defaults. */
+/** Inside a block with nothing selected: rename, preview context, usages, and parameter defaults. */
 function BlockPanel({ name }: { name: string }) {
   const apply = useStore((s) => s.apply);
   const leaveScope = useStore((s) => s.leaveScope);
+  const renameBlock = useStore((s) => s.renameBlock);
+  const setScope = useStore((s) => s.setScope);
+  const select = useStore((s) => s.select);
+  const scopeInstance = useStore((s) => s.scopeInstance);
+  const setScopeInstance = useStore((s) => s.setScopeInstance);
   const graph = useStore((s) => s.graph());
-  const analysis = useAnalysis();
+  const a = useScopeAnalysis();
   const def = (graph.subgraphs?.[name] ?? {}) as { params?: Record<string, unknown>; doc?: string; nodes?: Node[] };
-  const a = analysis.subgraphs?.[name];
-  const users = graph.nodes.filter((n) => n.type === "Subgraph" && (n.params as any)?.graph === name);
+  const usages = subgraphUsages(graph, name);
   const edit = (label: string, fn: (d: any) => void) =>
     apply(label, (g) => {
       const next = structuredClone(g);
       fn(next.subgraphs![name]);
       return next;
     });
+
+  const activeKey = scopeInstance && usages.some((u) => u.scope === scopeInstance.scope && u.id === scopeInstance.id)
+    ? `${scopeInstance.scope}/${scopeInstance.id}`
+    : "__defaults__";
+  const previewOptions = [
+    { value: "__defaults__", label: "defaults" },
+    ...usages.map((u) => {
+      const argStr = u.args && Object.keys(u.args).length ? ` (${Object.entries(u.args).map(([k, v]) => `${k}=${v}`).join(", ")})` : "";
+      return {
+        value: `${u.scope}/${u.id}`,
+        label: `${u.scope ? `${u.scope}/` : ""}${u.id}${argStr}`,
+      };
+    }),
+  ];
+
   return (
     <div>
       <div className="px-4 pt-3 pb-3">
         <div className="text-label text-muted">block</div>
-        <div className="text-title font-medium">{name}</div>
-        <div className="num mt-1 text-small text-muted">
-          {def.nodes?.length ?? 0} nodes, {a ? fmtCount(a.totals.total) : "—"} params with defaults, used by {users.map((u) => u.id).join(", ") || "nothing"}
+        <div className="mt-1 mb-2">
+          <Field mono value={name} onCommit={(v) => renameBlock(name, v)} />
         </div>
-        <button className="mt-2" onClick={leaveScope}>
-          ← Back
-        </button>
+        <div className="num text-small text-muted">
+          {def.nodes?.length ?? 0} nodes, {a ? fmtCount(a.totals.total) : "—"} params{activeKey === "__defaults__" ? " (defaults)" : ` (${scopeInstance?.id})`}
+        </div>
+        <div className="mt-2 flex flex-wrap gap-1.5">
+          <button onClick={leaveScope}>← Back</button>
+          {usages.length === 0 && (
+            <button className="danger" onClick={() => removeUnusedBlock(name)}>
+              Delete block
+            </button>
+          )}
+        </div>
       </div>
+
+      {usages.length > 0 && (
+        <Section title="Preview context">
+          <Row label="instance" hint="Preview concrete shapes and $params as seen by a caller instance">
+            <Select
+              mono
+              value={activeKey}
+              options={previewOptions}
+              ariaLabel="Block preview instance"
+              onChange={(val) => {
+                if (val === "__defaults__") setScopeInstance(null);
+                else {
+                  const i = val.indexOf("/");
+                  setScopeInstance({ scope: val.slice(0, i), id: val.slice(i + 1) });
+                }
+              }}
+            />
+          </Row>
+          <div className="mt-2 flex flex-wrap gap-x-2 gap-y-1 text-label text-muted">
+            <span>used by</span>
+            {usages.map((u) => (
+              <button
+                key={`${u.scope}/${u.id}`}
+                className="link num"
+                title="Jump to this instance"
+                onClick={() => {
+                  setScope(u.scope);
+                  setTimeout(() => {
+                    select([u.id]);
+                    window.dispatchEvent(new CustomEvent("ws:focus", { detail: u.id }));
+                  }, 0);
+                }}
+              >
+                {u.scope ? `${u.scope}/${u.id}` : u.id}
+              </button>
+            ))}
+          </div>
+        </Section>
+      )}
+
       <Section title="Description">
         <textarea
           rows={3}
+          key={name}
           defaultValue={def.doc ?? ""}
           onBlur={(e) => e.target.value !== (def.doc ?? "") && edit(`${name}: description`, (d) => (d.doc = e.target.value || undefined))}
           aria-label="Block description"
         />
       </Section>
+
       <Section title="Parameters and defaults">
-        <p className="m-0 mb-2 text-small text-muted">Node params inside the block can use $name or arithmetic such as $D*4. Each instance overrides them under Block parameters.</p>
+        <p className="m-0 mb-2 text-small text-muted">
+          Type <span className="num">$name</span> or <span className="num">$D*4</span> in any node's numeric field inside this block. Each instance overrides them under Block parameters.
+        </p>
         {Object.entries(def.params ?? {}).map(([k, v]) => (
-          <Row key={k} label={`$${k}`}>
-            <Field mono value={argText(v)} onCommit={(t) => edit(`${name}: $${k}`, (d) => (d.params = { ...d.params, [k]: parseArg(t, v) }))} />
-          </Row>
+          <div key={k} className="mb-1 flex items-center gap-1">
+            <label className="grid min-w-0 flex-1 grid-cols-[88px_1fr] items-center gap-2">
+              <span className="num truncate text-small text-muted">${k}</span>
+              <Field mono value={argText(v)} onCommit={(t) => edit(`${name}: $${k}`, (d) => (d.params = { ...d.params, [k]: parseArg(t, v) }))} />
+            </label>
+            <button
+              className="link px-1 text-small"
+              title={`Remove $${k} parameter`}
+              aria-label={`Remove parameter ${k}`}
+              onClick={() => apply(`${name}: remove $${k}`, (g) => removeSubgraphParam(g, name, k))}
+            >
+              ×
+            </button>
+          </div>
         ))}
         <Field
           mono
           value=""
-          placeholder="add: name=value"
+          placeholder="add: D=64"
           onCommit={(t) => {
-            const m = /^\s*([A-Za-z_][A-Za-z0-9_]*)\s*=\s*(.+)$/.exec(t);
+            const m = /^\s*\$?([A-Za-z_][A-Za-z0-9_]*)\s*=\s*(.+)$/.exec(t);
             if (m) edit(`${name}: add $${m[1]}`, (d) => (d.params = { ...(d.params ?? {}), [m[1]]: parseArg(m[2], 0) }));
           }}
         />
       </Section>
+
       {a && a.issues.filter((i) => i.severity === "error").length > 0 && (
-        <Section title="Issues with defaults">
+        <Section title={activeKey === "__defaults__" ? "Issues with defaults" : `Issues for ${scopeInstance?.id}`}>
           {a.issues
             .filter((i) => i.severity === "error")
             .map((i, k) => (

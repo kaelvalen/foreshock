@@ -64,23 +64,18 @@ export default function App() {
         const node = st.graph();
         const body = st.scope ? node.subgraphs?.[st.scope] : node;
         const n = body?.nodes.find((x) => x.id === st.selection[0]);
-        if (n?.type === "Subgraph" && e.shiftKey) st.setScope((n.params as any).graph);
+        if (n?.type === "Subgraph" && e.shiftKey) st.setScope((n.params as any).graph, { scope: st.scope, id: n.id });
         else useStore.setState({ inspectorFocus: st.inspectorFocus + 1 });
       } else if (e.key === "Escape") {
         if (st.selection.length) st.select([]);
         else if (st.scope) st.leaveScope();
       }
     };
-    const onCommand = (e: Event) => {
-      if ((e as CustomEvent).detail === "group") useStore.getState().setPalette(true);
-    };
     const openHelp = () => setHelp(true);
     window.addEventListener("keydown", onKey);
-    window.addEventListener("ws:command", onCommand);
     window.addEventListener("ws:help", openHelp);
     return () => {
       window.removeEventListener("keydown", onKey);
-      window.removeEventListener("ws:command", onCommand);
       window.removeEventListener("ws:help", openHelp);
     };
   }, []);

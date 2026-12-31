@@ -13,10 +13,11 @@ import {
 } from "@xyflow/react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { Analysis } from "../ir/analyze";
-import { addNode, connect, disconnect, getBody, moveNodes } from "../ir/ops";
+import { addNode, connect, disconnect, getBody, moveNodes, subgraphUsages } from "../ir/ops";
 import { dissolve, sizeConsumers } from "../ir/smart";
 import type { Position } from "../ir/types";
-import { useAnalysis, useIssues, useStore } from "../state/store";
+import { useAnalysis, useIssues, useScopeAnalysis, useStore } from "../state/store";
+import { SUBGRAPH_MIME, createNewBlock, insertProjectBlock } from "./blocks";
 import { isMac, shortcut } from "./keys";
 import { NODE_MIME, TEMPLATE_MIME, addAtCenter, insertTemplate } from "./Library";
 import { NodeData, NodeView } from "./NodeView";
@@ -30,7 +31,7 @@ export function viewportCenter(): Position {
   if (!flow) return { x: 0, y: 0 };
   const el = document.querySelector(".react-flow") as HTMLElement | null;
   const r = el?.getBoundingClientRect();
-  return flow.screenToFlowPosition({ x: (r?.left ?? 0) + (r?.width ?? 800) / 2 - 92, y: (r?.top ?? 0) + (r?.height ?? 600) / 2 - 40 });
+  return flow.screenToFlowPosition({ x: (r?.left ?? 0) + (r?.width ?? 800) / 2 - 98, y: (r?.top ?? 0) + (r?.height ?? 600) / 2 - 42 });
 }
 
 function CanvasInner() {
@@ -42,8 +43,11 @@ function CanvasInner() {
   const select = useStore((s) => s.select);
   const setScope = useStore((s) => s.setScope);
   const scopeTrail = useStore((s) => s.scopeTrail); // a selector returning a fresh array would re-render forever
+  const scopeInstance = useStore((s) => s.scopeInstance);
+  const setScopeInstance = useStore((s) => s.setScopeInstance);
   const trail = scopeTrail.length ? scopeTrail : scope ? [scope] : [];
   const full = useAnalysis();
+  const analysis: Analysis = useScopeAnalysis();
   const allIssues = useIssues();
   const [drag, setDrag] = useState<Record<string, Position>>({});
   const [edgeShapes, setEdgeShapes] = useState(() => {
@@ -63,11 +67,14 @@ function CanvasInner() {
   const wrapper = useRef<HTMLDivElement>(null);
 
   const body = getBody(graph, scope);
-  const analysis: Analysis = scope ? (full.subgraphs?.[scope] ?? full) : full;
   const issues = scope ? (analysis.issues ?? []) : allIssues;
 
   useEffect(() => {
-    const enter = (e: Event) => setScope((e as CustomEvent).detail);
+    const enter = (e: Event) => {
+      const d = (e as CustomEvent).detail;
+      if (typeof d === "string") setScope(d);
+      else if (d && typeof d.graph === "string") setScope(d.graph, d.from ?? null);
+    };
     const fit = () => flow?.fitView({ padding: 0.15, maxZoom: 1, duration: 120 });
     const mm = () =>
       setMinimap((m) => {
@@ -137,6 +144,14 @@ function CanvasInner() {
     return body.edges.map(([s, d], i) => {
       const [sn, sp] = [s.slice(0, s.lastIndexOf(".")), s.slice(s.lastIndexOf(".") + 1)];
       const [dn, dp] = [d.slice(0, d.lastIndexOf(".")), d.slice(d.lastIndexOf(".") + 1)];
+      const isSelected = selectedEdges.some((e) => e[0] === s && e[1] === d);
+      const isErr = errEdges.has(i);
+      const pSrc = drag[sn] ?? body.layout?.[sn];
+      const pDst = drag[dn] ?? body.layout?.[dn];
+      // Avoid jamming duplicate shape labels into tight vertical gaps between stacked nodes;
+      // show them on longer skip/branch connections or whenever the edge is selected or errored.
+      const longSpan = !pSrc || !pDst || pDst.y - pSrc.y > 140 || pDst.y < pSrc.y || Math.abs(pDst.x - pSrc.x) > 120;
+      const showLabel = edgeShapes && analysis.ports?.[s] && (isSelected || isErr || longSpan);
       return {
         id: `${s}→${d}`,
         source: sn,
@@ -144,19 +159,20 @@ function CanvasInner() {
         target: dn,
         targetHandle: dp,
         type: "step",
-        className: errEdges.has(i) ? "error" : "",
-        ...(edgeShapes && analysis.ports?.[s]
+        className: isErr ? "error" : "",
+        ...(showLabel
           ? {
               label: analysis.ports[s].shape.length ? analysis.ports[s].shape.join("×") : "scalar",
-              labelStyle: { fontFamily: "var(--mono)", fontSize: 10, fill: "var(--muted)" },
-              labelBgStyle: { fill: "var(--bg)" },
-              labelBgPadding: [2, 1] as [number, number],
+              labelStyle: { fontFamily: "var(--mono)", fontSize: 10, fill: isSelected ? "var(--ink)" : "var(--muted)" },
+              labelBgStyle: { fill: "var(--bg)", fillOpacity: 0.92 },
+              labelBgPadding: [4, 2] as [number, number],
+              labelBgBorderRadius: 2,
             }
           : {}),
-        selected: selectedEdges.some((e) => e[0] === s && e[1] === d),
+        selected: isSelected,
       };
     });
-  }, [body, issues, selectedEdges, edgeShapes, analysis]);
+  }, [body, drag, issues, selectedEdges, edgeShapes, analysis]);
 
   const onNodesChange = useCallback(
     (changes: NodeChange[]) => {
@@ -230,6 +246,12 @@ function CanvasInner() {
 
   const onDrop = (e: React.DragEvent) => {
     if (!flow) return;
+    const sub = e.dataTransfer.getData(SUBGRAPH_MIME);
+    if (sub) {
+      e.preventDefault();
+      insertProjectBlock(sub, flow.screenToFlowPosition({ x: e.clientX, y: e.clientY }));
+      return;
+    }
     const tpl = e.dataTransfer.getData(TEMPLATE_MIME);
     if (tpl) {
       e.preventDefault();
@@ -240,6 +262,10 @@ function CanvasInner() {
     if (!type) return;
     e.preventDefault();
     const at = flow.screenToFlowPosition({ x: e.clientX, y: e.clientY });
+    if (type === "Subgraph") {
+      createNewBlock({ at });
+      return;
+    }
     let id = "";
     apply(`add ${type}`, (g) => {
       const [next, nid] = addNode(g, scope, type, at);
@@ -248,6 +274,9 @@ function CanvasInner() {
     });
     select([id]);
   };
+
+  const scopeUsages = useMemo(() => (scope ? subgraphUsages(graph, scope) : []), [graph, scope]);
+  const activeCaller = scopeInstance ? scopeUsages.find((u) => u.scope === scopeInstance.scope && u.id === scopeInstance.id) : undefined;
 
   return (
     <div ref={wrapper} className="relative h-full w-full" onDragOver={(e) => e.preventDefault()} onDrop={onDrop}>
@@ -272,16 +301,29 @@ function CanvasInner() {
       )}
       <HintBar />
       {scope && (
-        <div className="absolute top-2 left-2 z-10 flex gap-1 text-small">
+        <div className="absolute top-2 left-2 z-10 flex flex-wrap items-center gap-1.5 bg-bg/90 px-1.5 py-0.5 text-small">
           <button className="link" onClick={() => setScope("")}>
             {graph.name || "graph"}
           </button>
           {trail.map((s) => (
             <span key={s} className="contents">
               <span className="text-muted">/</span>
-              {s === scope ? <span>{s}</span> : <button className="link" onClick={() => setScope(s)}>{s}</button>}
+              {s === scope ? <span className="font-medium">{s}</span> : <button className="link" onClick={() => setScope(s)}>{s}</button>}
             </span>
           ))}
+          {activeCaller && (
+            <span className="ml-2 flex items-center gap-1.5 border-l border-line pl-2 text-label text-muted">
+              <span className="num text-ink">
+                {activeCaller.id}
+                {activeCaller.args && Object.keys(activeCaller.args).length
+                  ? ` (${Object.entries(activeCaller.args).map(([k, v]) => `${k}=${v}`).join(", ")})`
+                  : ""}
+              </span>
+              <button className="link text-label" onClick={() => setScopeInstance(null)} title="Switch back to block defaults">
+                defaults
+              </button>
+            </span>
+          )}
         </div>
       )}
       <ReactFlow

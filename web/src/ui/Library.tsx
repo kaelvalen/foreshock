@@ -1,10 +1,11 @@
 import { useMemo, useState } from "react";
 import { appendAfter, below, spliceInto } from "../ir/smart";
 import { keepTyping } from "./keys";
-import { addNode, getBody, insertBlock, insertModelInline } from "../ir/ops";
+import { addNode, getBody, insertBlock, insertModelInline, subgraphUsages } from "../ir/ops";
 import { CATALOG, FAMILIES } from "../ir/registry";
 import templates from "../ir/templates.json";
 import { useStore } from "../state/store";
+import { SUBGRAPH_MIME, createNewBlock, insertProjectBlock } from "./blocks";
 import { viewportCenter } from "./Canvas";
 import { fmtCount } from "./Inspector";
 
@@ -16,6 +17,10 @@ export const TEMPLATE_MIME = "application/x-foreshock-template";
  * from it), into the selected connection, or on its own when nothing is selected.
  */
 export function addAtCenter(type: string) {
+  if (type === "Subgraph") {
+    createNewBlock();
+    return;
+  }
   const st = useStore.getState();
   const g = st.graph();
   const body = getBody(g, st.scope);
@@ -81,13 +86,30 @@ export function insertTemplate(id: string, at = viewportCenter()) {
   st.select(ids);
 }
 
-function Group({ title, children, open, onToggle, count }: { title: string; children: React.ReactNode; open: boolean; onToggle: () => void; count: number }) {
+function Group({
+  title,
+  children,
+  open,
+  onToggle,
+  count,
+  action,
+}: {
+  title: string;
+  children: React.ReactNode;
+  open: boolean;
+  onToggle: () => void;
+  count: number;
+  action?: React.ReactNode;
+}) {
   return (
     <div className="mt-2">
-      <button className="link flex w-full items-baseline justify-between !text-[11px]" onClick={onToggle} aria-expanded={open}>
-        <span>{title}</span>
-        <span className="num">{open ? "−" : count}</span>
-      </button>
+      <div className="flex items-baseline justify-between gap-2">
+        <button className="link flex flex-1 items-baseline justify-between !text-[11px]" onClick={onToggle} aria-expanded={open}>
+          <span>{title}</span>
+          <span className="num">{open ? "−" : count}</span>
+        </button>
+        {action}
+      </div>
       {open && <div className="mt-1">{children}</div>}
     </div>
   );
@@ -112,6 +134,8 @@ function Item({ label, title, mime, value, onClick, aside }: { label: string; ti
 }
 
 export function Library() {
+  const graph = useStore((s) => s.graph());
+  const scope = useStore((s) => s.scope);
   const [q, setQ] = useState("");
   const [closed, setClosed] = useState<Record<string, boolean>>(() => {
     try {
@@ -138,6 +162,16 @@ export function Library() {
   }, [needle]);
   const blocks = (templates as any[]).filter((t) => t.kind === "block" && match(t.name, t.doc));
   const models = (templates as any[]).filter((t) => t.kind === "model" && match(t.name, t.doc, t.category));
+  const projectBlocks = useMemo(() => {
+    const subs = graph.subgraphs ?? {};
+    return Object.entries(subs)
+      .map(([name, def]) => ({
+        name,
+        doc: (def as any).doc as string | undefined,
+        usages: subgraphUsages(graph, name).length,
+      }))
+      .filter((b) => match(b.name, b.doc ?? ""));
+  }, [graph, needle]);
   const open = (k: string) => !!needle || !closed[k];
 
   return (
@@ -165,6 +199,39 @@ export function Library() {
               <Item key={t.id} label={t.name} title={`${t.doc}\nClick or drag to insert. New project: Projects tab.`} mime={TEMPLATE_MIME} value={t.id}
                 onClick={() => insertTemplate(t.id)} aside={t.reference ? fmtCount(t.reference) : undefined} />
             ))}
+          </Group>
+        )}
+        {(!needle || projectBlocks.length > 0) && (
+          <Group
+            title="Project blocks"
+            open={open("project_blocks")}
+            onToggle={() => toggle("project_blocks")}
+            count={projectBlocks.length}
+            action={
+              <button
+                className="link shrink-0 !text-[11px]"
+                onClick={() => createNewBlock({ open: false })}
+                title="Create a new empty block and place an instance on the canvas"
+              >
+                + new
+              </button>
+            }
+          >
+            {projectBlocks.length > 0 ? (
+              projectBlocks.map((b) => (
+                <Item
+                  key={b.name}
+                  label={b.name}
+                  title={`${b.doc ? `${b.doc}\n` : ""}${b.name === scope ? "Currently editing this block." : "Click or drag to add another instance of this block."}`}
+                  mime={SUBGRAPH_MIME}
+                  value={b.name}
+                  onClick={() => insertProjectBlock(b.name)}
+                  aside={b.usages ? `${b.usages}×` : "unused"}
+                />
+              ))
+            ) : (
+              <div className="py-0.5 text-label text-muted">No blocks yet. Select nodes to group or click + new.</div>
+            )}
           </Group>
         )}
         {blocks.length > 0 && (

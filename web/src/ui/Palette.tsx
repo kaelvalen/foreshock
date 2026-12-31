@@ -3,10 +3,11 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { api } from "../api/client";
 import templates from "../ir/templates.json";
-import { autoLayout, bulkAdapt, getBody, groupInScope, moveNodes } from "../ir/ops";
+import { autoLayout, bulkAdapt, getBody, moveNodes, subgraphUsages } from "../ir/ops";
 import { dissolve } from "../ir/smart";
 import { CATALOG, FAMILIES } from "../ir/registry";
-import { useAnalysis, useStore } from "../state/store";
+import { useStore } from "../state/store";
+import { createNewBlock, groupSelection, makeBlockUnique, ungroupBlock } from "./blocks";
 import { addAtCenter, insertTemplate } from "./Library";
 import { isMac, shortcut } from "./keys";
 import { Modal } from "./Modal";
@@ -31,7 +32,6 @@ function bulk(label: string, types: string[] | null, targets: string[], kind: "l
 
 export function useCommands(): Command[] {
   const st = useStore();
-  const analysis = useAnalysis();
   return useMemo(() => {
     const g = st.graph();
     const cmds: Command[] = [
@@ -99,6 +99,7 @@ export function useCommands(): Command[] {
         label: "Tidy layout",
         run: () => st.apply("tidy layout", (gr) => moveNodes(gr, st.scope, autoLayout({ ...getBody(gr, st.scope), layout: {} }, false))),
       },
+      { id: "new-block", label: "New empty block", hint: "subgraph", run: () => createNewBlock({ open: true }) },
       { id: "theme", label: "Toggle light/dark", run: () => toggleTheme() },
     ];
     if (st.selection.length) {
@@ -108,16 +109,34 @@ export function useCommands(): Command[] {
       cmds.push({
         id: "group",
         label: "Group selection into a block (subgraph)",
-        run: () => {
-          const here = getBody(g, st.scope);
-          let i = 1;
-          while (g.subgraphs?.[`block${i}`] || here.nodes.some((n) => n.id === `block${i}`)) i++;
-          // inside a block, the ports' types are that block's analysis
-          const ports = st.scope ? analysis.subgraphs?.[st.scope]?.ports : analysis.ports;
-          st.apply("group into block", (gr) => groupInScope(gr, st.scope, st.selection, `block${i}`, (ref) => ports?.[ref] as any));
-          st.select([`block${i}`]);
-        },
+        run: groupSelection,
       });
+      if (st.selection.length === 1) {
+        const selNode = getBody(g, st.scope).nodes.find((n) => n.id === st.selection[0]);
+        if (selNode?.type === "Subgraph") {
+          const subName = (selNode.params as any)?.graph as string | undefined;
+          if (subName && g.subgraphs?.[subName]) {
+            cmds.push({
+              id: "open-selected-block",
+              label: `Open block ${subName}`,
+              hint: isMac() ? "⇧↵" : "Shift+Enter",
+              run: () => st.setScope(subName, { scope: st.scope, id: selNode.id }),
+            });
+            cmds.push({
+              id: "ungroup-selected-block",
+              label: `Ungroup ${selNode.id}`,
+              run: () => ungroupBlock(selNode.id),
+            });
+            if (subgraphUsages(g, subName).length > 1) {
+              cmds.push({
+                id: "unique-selected-block",
+                label: `Make ${selNode.id} unique (clone ${subName})`,
+                run: () => makeBlockUnique(selNode.id),
+              });
+            }
+          }
+        }
+      }
       const active = st.runs.find((r) => r.id === st.activeRun && r.status === "completed");
       if (active)
         cmds.push({
@@ -159,7 +178,7 @@ export function useCommands(): Command[] {
     }
     for (const t of CATALOG) cmds.push({ id: `add:${t.type}`, label: `Add ${t.type === "PythonModule" ? "Python module" : t.type}`, hint: FAMILIES[t.category], run: () => addAtCenter(t.type) });
     return cmds;
-  }, [st, analysis]);
+  }, [st]);
 }
 
 export function toggleTheme() {
