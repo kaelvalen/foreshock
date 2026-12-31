@@ -268,7 +268,10 @@ def _emit_depth_loop(e: Emitter, p: dict[str, Any], name: str, nid: str, tag: st
     use_inject = bool(p.get("inject") and (p["repeat"] > 1 or p.get("repeat_train")))
     if use_inject:
         e.emit(f"{ind}{', '.join(f'{v}_x0' for v in names)} = {', '.join(carried)}  # node: {nid}, saved input for uniform injection", tag)
-        e.emit(f"{ind}{target} = {', '.join(f'torch.zeros_like({v}_x0)' for v in names)}  # node: {nid}", tag)
+        inits = ", ".join(
+            f"(torch.randn_like({v}_x0) * ({v}_x0.shape[-1] ** -0.5) if self.training else torch.zeros_like({v}_x0))" for v in names
+        )
+        e.emit(f"{ind}{target} = {inits}  # node: {nid}", tag)
     else:
         e.emit(f"{ind}{target} = {', '.join(carried)}  # node: {nid}", tag)
     steps = str(p["repeat"])
