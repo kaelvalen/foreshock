@@ -1,6 +1,6 @@
 [project]
 name = "foreshock"
-version = "0.1.4"
+version = "0.1.5"
 description = "Draw a model as a graph, read the PyTorch it generates, train it on your own GPU and see which node broke first."
 readme = "README.md"
 license = "MIT"
