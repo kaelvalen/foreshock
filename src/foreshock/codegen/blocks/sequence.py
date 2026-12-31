@@ -113,6 +113,17 @@ class GatedDeltaNet(nn.Module):
         self.conv = nn.Conv1d(3 * inner, 3 * inner, conv, groups=3 * inner, padding=conv - 1, bias=False)
         self.o_norm = nn.RMSNorm(self.head_dim, eps=1e-6)
 
+    @staticmethod
+    def _scan_chunk(S, q, k, v, decay, beta):
+        out = []
+        for t in range(q.shape[1]):
+            S = S * decay[:, t]
+            kt = k[:, t]
+            err = v[:, t] - torch.einsum("bhk,bhkv->bhv", kt, S)
+            S = S + torch.einsum("bhk,bhv->bhkv", kt, beta[:, t, :, None] * err)
+            out.append(torch.einsum("bhk,bhkv->bhv", q[:, t], S))
+        return torch.stack(out, 1), S
+
     def forward(self, x):
         B, T, _ = x.shape
         H, hd = self.heads, self.head_dim
@@ -150,14 +161,18 @@ class GatedDeltaNet(nn.Module):
         if y is None:
             decay = log_decay.exp().view(B, T, H, -1, 1)  # broadcasts over hd keys (or is one per key)
             S = prev_S if prev_S is not None else x.new_zeros(B, H, hd, hd, dtype=torch.float32)
-            out = []
-            for t in range(T):
-                S = S * decay[:, t]
-                kt = k[:, t]
-                err = v[:, t] - torch.einsum("bhk,bhkv->bhv", kt, S)
-                S = S + torch.einsum("bhk,bhv->bhkv", kt, beta[:, t, :, None] * err)
-                out.append(torch.einsum("bhk,bhkv->bhv", q[:, t], S))
-            y = torch.stack(out, 1)
+            chunk = 16
+            if self.training and torch.is_grad_enabled() and not x.is_meta and T > chunk:
+                from torch.utils.checkpoint import checkpoint
+
+                ys = []
+                for c0 in range(0, T, chunk):
+                    sl = slice(c0, min(T, c0 + chunk))
+                    yc, S = checkpoint(self._scan_chunk, S, q[:, sl], k[:, sl], v[:, sl], decay[:, sl], beta[:, sl], use_reentrant=False)
+                    ys.append(yc)
+                y = torch.cat(ys, 1)
+            else:
+                y, S = self._scan_chunk(S, q, k, v, decay, beta)
             if state is not None:
                 state[slot] = (S.detach(), next_conv)
 

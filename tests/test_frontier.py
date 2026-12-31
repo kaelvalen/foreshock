@@ -340,3 +340,38 @@ def test_cross_entropy_z_loss_single_float_copy_and_meta_budget(tmp_path):
     assert res["ok"], res
     assert res["flops"]["forward"] > 0
     assert fx_cfg.meta_nonzero_assume_all_nonzero == before
+
+
+def test_gated_deltanet_chunked_checkpoint_matches_plain_gradients():
+    torch.manual_seed(0)
+    m_ckpt = _block("GatedDeltaNet")["GatedDeltaNet"](16, heads=2, conv=4).train()
+    m_ref = _block("GatedDeltaNet")["GatedDeltaNet"](16, heads=2, conv=4).eval()
+    m_ref.load_state_dict(m_ckpt.state_dict())
+
+    x1 = torch.randn(2, 40, 16, requires_grad=True)
+    x2 = x1.detach().clone().requires_grad_(True)
+    y1 = m_ckpt(x1)
+    y2 = m_ref(x2)
+    assert torch.allclose(y1, y2, atol=1e-5)
+    y1.sum().backward()
+    y2.sum().backward()
+    assert torch.allclose(x1.grad, x2.grad, atol=1e-5)
+    for (n1, p1), (_, p2) in zip(m_ckpt.named_parameters(), m_ref.named_parameters()):
+        assert torch.allclose(p1.grad, p2.grad, atol=1e-4), n1
+
+
+def test_budget_estimate_uses_data_length_for_S_symbol(tmp_path):
+    from foreshock.codegen.project import estimate
+
+    g = {
+        "schema": 1,
+        "name": "s_seq",
+        "nodes": [
+            {"id": "x", "type": "Input", "params": {"shape": ["B", "S", 16]}},
+            {"id": "fc", "type": "Linear", "params": {"in": 16, "out": 8}},
+            {"id": "loss", "type": "CrossEntropy"},
+        ],
+        "edges": [["x.out", "fc.in"], ["fc.out", "loss.logits"]],
+    }
+    res = estimate({"graph": g, "data": {"length": 64}, "train": {"batch_size": 4}}, tmp_path / "est")
+    assert res["ok"] and res["dims"]["S"] == 64

@@ -304,7 +304,8 @@ def estimate(job: dict[str, Any], workdir: Path, dims: dict[str, int] | None = N
     path.write_text(compiled.model_py)
     mod = _load_module(path, f"ws_estimate_{compiled.graph_hash[:8]}")
     bs = int(tc.get("batch_size") or 1)
-    probe = {"B": bs, "T": int(data.get("length") or data.get("max_length") or 128), **(dims or {})}
+    seq_len = int(data.get("length") or data.get("max_length") or 128)
+    probe = {"B": bs, "T": seq_len, "S": seq_len, "L": seq_len, **(dims or {})}
     nodes = ir.node_index(graph)
     dtypes = {"f32": torch.float32, "f16": torch.float16, "bf16": torch.bfloat16, "i64": torch.long, "i32": torch.int32, "bool": torch.bool}
     saved = [0]
