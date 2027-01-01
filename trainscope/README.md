@@ -2,12 +2,12 @@
 
 [![PyPI](https://img.shields.io/pypi/v/trainscope)](https://pypi.org/project/trainscope)
 [![Python](https://img.shields.io/pypi/pyversions/trainscope)](https://pypi.org/project/trainscope)
-[![CI](https://github.com/kaelvalen/foreshock/actions/workflows/ci.yml/badge.svg)](https://github.com/kaelvalen/foreshock/actions/workflows/ci.yml)
+[![CI](https://github.com/richoch-et/foreshock/actions/workflows/ci.yml/badge.svg)](https://github.com/richoch-et/foreshock/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 
 **Post-mortem debugger for LLM training loss spikes.**
 
-trainscope lives in the [Foreshock](https://github.com/kaelvalen/foreshock) repository (`trainscope/`) and records every Foreshock run; it is still a standalone package for any PyTorch, Hugging Face or Lightning training loop.
+trainscope lives in the [Foreshock](https://github.com/richoch-et/foreshock) repository (`trainscope/`) and records every Foreshock run; it is still a standalone package for any PyTorch, Hugging Face or Lightning training loop.
 
 It records per-layer gradients, weights, activation statistics and optimizer state while you train. After a loss spike it names the layer that broke first and shows the steps before it in a browser UI.
 
@@ -16,7 +16,7 @@ pip install trainscope
 trainscope demo   # trains 4 tiny runs (~10 s on CPU), 2 of which diverge, and opens the UI
 ```
 
-![Overview of a diverging run: loss and grad norm on a shared step axis, the layer heatmap below, and the signals that crossed before the spike](https://raw.githubusercontent.com/kaelvalen/foreshock/main/trainscope/docs/images/overview.png)
+![Overview of a diverging run: loss and grad norm on a shared step axis, the layer heatmap below, and the signals that crossed before the spike](https://raw.githubusercontent.com/richoch-et/foreshock/main/trainscope/docs/images/overview.png)
 
 ## Table of contents
 
@@ -175,19 +175,19 @@ All taken from `trainscope demo` (two runs diverge under a learning-rate ramp, t
 
 **Overview.** Loss and grad norm on one step axis, the layer heatmap aligned underneath, and the signals that crossed before the spike with their lead. The loss line leaves the plot at the explosion with an off-scale marker instead of flattening the history.
 
-![Overview: loss and grad norm on a shared step axis, the layer heatmap below them, and the signals that crossed before the spike](https://raw.githubusercontent.com/kaelvalen/foreshock/main/trainscope/docs/images/overview.png)
+![Overview: loss and grad norm on a shared step axis, the layer heatmap below them, and the signals that crossed before the spike](https://raw.githubusercontent.com/richoch-et/foreshock/main/trainscope/docs/images/overview.png)
 
 **Dark mode** follows the system setting, from its own palette rather than an inverted one.
 
-![Overview in dark mode](https://raw.githubusercontent.com/kaelvalen/foreshock/main/trainscope/docs/images/overview-dark.png)
+![Overview in dark mode](https://raw.githubusercontent.com/richoch-et/foreshock/main/trainscope/docs/images/overview-dark.png)
 
 **Layers.** One parameter tensor's gradient, weight and activation signals over the run.
 
-![Layers: gradient norm, weight norm, activation kurtosis and max gradient over the run for one tensor](https://raw.githubusercontent.com/kaelvalen/foreshock/main/trainscope/docs/images/layers-view.png)
+![Layers: gradient norm, weight norm, activation kurtosis and max gradient over the run for one tensor](https://raw.githubusercontent.com/richoch-et/foreshock/main/trainscope/docs/images/layers-view.png)
 
 **Spikes.** The root-cause cascade for a spike, with loss, grad norm and per-layer signals around it on a shared cursor.
 
-![Spikes: the cascade summary for the spike at step 113 and the loss, grad norm and layer charts around it](https://raw.githubusercontent.com/kaelvalen/foreshock/main/trainscope/docs/images/spikes-view.png)
+![Spikes: the cascade summary for the spike at step 113 and the loss, grad norm and layer charts around it](https://raw.githubusercontent.com/richoch-et/foreshock/main/trainscope/docs/images/spikes-view.png)
 
 The UI is served by default after `pip install trainscope` (pre-built assets included). From a source checkout it is built from Foreshock's web package:
 
@@ -339,7 +339,7 @@ raise `activation_metrics_every_n_steps`, or restrict activations with
 trainscope is a member of the Foreshock uv workspace:
 
 ```bash
-git clone https://github.com/kaelvalen/foreshock.git
+git clone https://github.com/richoch-et/foreshock.git
 cd foreshock
 uv sync                                      # both packages, editable
 cd trainscope && uv run pytest -q            # trainscope's own suite and config

@@ -25,7 +25,7 @@ onnx = ["onnx>=1.16", "onnxscript>=0.2", "onnxruntime>=1.18"]
 fla = ["flash-linear-attention>=0.6; sys_platform == 'linux'"]
 
 [project.urls]
-Repository = "https://github.com/kaelvalen/foreshock"
+Repository = "https://github.com/richoch-et/foreshock"
 
 [project.scripts]
 foreshock = "foreshock.runtime.cli:main"

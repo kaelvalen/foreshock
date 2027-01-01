@@ -36,9 +36,9 @@ dependencies = [
 ]
 
 [project.urls]
-Homepage = "https://github.com/kaelvalen/foreshock/tree/main/trainscope"
-Repository = "https://github.com/kaelvalen/foreshock"
-"Bug Tracker" = "https://github.com/kaelvalen/foreshock/issues"
+Homepage = "https://github.com/richoch-et/foreshock/tree/main/trainscope"
+Repository = "https://github.com/richoch-et/foreshock"
+"Bug Tracker" = "https://github.com/richoch-et/foreshock/issues"
 
 [project.optional-dependencies]
 integrations = [

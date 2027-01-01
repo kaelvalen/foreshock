@@ -23,7 +23,7 @@ import webbrowser
 
 from .. import __version__
 
-_RELEASE = f"https://github.com/kaelvalen/foreshock/releases/download/v{__version__}"
+_RELEASE = f"https://github.com/richoch-et/foreshock/releases/download/v{__version__}"
 
 # Finds foreshock on the remote machine, or lets uv fetch it, and starts the daemon in its own
 # session. Everything the daemon prints goes to a log, so a failed start can be shown.

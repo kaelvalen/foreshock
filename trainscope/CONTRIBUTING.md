@@ -1,11 +1,11 @@
 # Contributing to trainscope
 
-trainscope is developed in the [Foreshock](https://github.com/kaelvalen/foreshock) repository, under `trainscope/`, and published to PyPI on its own.
+trainscope is developed in the [Foreshock](https://github.com/richoch-et/foreshock) repository, under `trainscope/`, and published to PyPI on its own.
 
 ## Development setup
 
 ```bash
-git clone https://github.com/kaelvalen/foreshock.git
+git clone https://github.com/richoch-et/foreshock.git
 cd foreshock
 uv sync
 cd web && pnpm install
